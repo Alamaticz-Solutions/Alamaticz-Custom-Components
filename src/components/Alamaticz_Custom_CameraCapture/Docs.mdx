@@ -1,0 +1,75 @@
+import { Meta, Primary, Controls } from '@storybook/addon-docs/blocks';
+import * as DemoStories from './demo.stories';
+
+<Meta of={DemoStories} />
+
+# Overview
+
+**Camera capture** is a form field. The user takes a photo or uploads an image, can crop it and add text, and saves it as a case attachment. The field reads the image details and writes them to case properties.
+
+Saving is simulated in this demo. Nothing leaves your browser.
+
+<Primary />
+
+## How to set it up
+
+1. Add a **Text** property to the form. It stores the file name of the saved image.
+2. Set **Display as** to **Camera capture**.
+3. Add the metadata properties that you need to the same view. They can be hidden.
+4. Enter their names in the settings, for example `ImageWidth`. Leave a name blank to skip that value.
+
+Place the field on a step **after** the case is created. Before that, there is no case to attach the image to.
+
+## Settings
+
+<Controls />
+
+## Metadata
+
+| Setting                  | Property type | Camera photo        | Uploaded image      |
+| ------------------------ | ------------- | ------------------- | ------------------- |
+| `sourceProperty`         | Text          | `Camera`            | `Upload`            |
+| `fileTypeProperty`       | Text          | Yes                 | Yes                 |
+| `originalSizeProperty`   | Decimal, KB   | Yes                 | Yes                 |
+| `finalSizeProperty`      | Decimal, KB   | Yes                 | Yes                 |
+| `widthProperty`          | Integer       | Yes                 | Yes                 |
+| `heightProperty`         | Integer       | Yes                 | Yes                 |
+| `editedProperty`         | True/False    | Yes                 | Yes                 |
+| `overlayTextProperty`    | Text          | If text was added   | If text was added   |
+| `takenOnProperty`        | Date & time   | Device clock        | If the file has it  |
+| `latitudeProperty`       | Decimal       | If the user allows  | If the file has it  |
+| `longitudeProperty`      | Decimal       | If the user allows  | If the file has it  |
+| `placeProperty`          | Text          | If the user allows  | If the file has it  |
+| `locationSourceProperty` | Text          | `Device` or `None`  | `EXIF` or `None`    |
+| `deviceModelProperty`    | Text          | Blank               | If the file has it  |
+| `attachmentIdProperty`   | Text          | Yes                 | Yes                 |
+| `jsonProperty`           | Text          | Everything, as JSON | Everything, as JSON |
+
+- `attachmentIdProperty` is needed to delete the old image when the user replaces or removes it.
+- `placeProperty` names the nearest city and country, such as `Chennai, India`. It comes from a built-in list of cities, so the location is never sent to a map service. It is approximate, and blank when no listed city is within 100 km.
+- Many photos have a time but no time zone. The date property then assumes the time zone of the user's device. The JSON keeps the original local time.
+- **This is not proof.** A user can change the data in a photo or the clock of a device.
+
+## Privacy
+
+- Location is off by default. When it is off, it is left out of the properties and the JSON.
+- An image that is not edited or compressed is saved as it is, **including any location hidden inside the file**, even when location is off.
+
+## Identity documents
+
+Cropping can remove part of a document, and text can cover it. Turn off `allowCrop` and `allowText` for identity documents.
+
+## Limits
+
+- The lower of `maxFileSizeKB` and the Pega limit applies.
+- Compression stops at a long side of 1000 pixels, so that text stays readable. If the image is still too large, it is not saved.
+- Some browsers can't open HEIC images. The user is then asked for a JPEG or PNG.
+- An image is attached as soon as the user selects **Use this image**. If they then leave without submitting the form, it stays on the case.
+
+# Credits
+
+City data from [GeoNames](https://www.geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+# Contributors
+
+Based on the Camera Capture widget of the [Constellation UI Gallery](https://github.com/pegasystems/constellation-ui-gallery), contributed by Gurbinder Singh working with [Bits In Glass | www.bitsinglass.com](https://www.bitsinglass.com).

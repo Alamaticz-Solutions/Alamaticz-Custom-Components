@@ -1,0 +1,18 @@
+{
+  "extends": "@pega/tsconfig/index.json",
+  "include": ["./**/*", ".storybook/**/*"],
+  "exclude": ["**/*.mjs", "dist", "node_modules", "lib", "storybook-static", "Alamaticz_Custom", "store"],
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "ignoreDeprecations": "6.0",
+    "importsNotUsedAsValues": "remove",
+    "skipLibCheck": true,
+    "baseUrl": "./",
+    "moduleResolution": "bundler",
+    "module": "ESNext",
+    "paths": {
+      "@pega/pcore-pconnect-typedefs/*": ["node_modules/@pega/pcore-pconnect-typedefs/*"]
+    }
+  }
+}
