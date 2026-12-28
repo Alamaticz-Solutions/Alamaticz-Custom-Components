@@ -18,6 +18,10 @@ A form field that takes a photo or uploads an image, and saves it to a Pega case
 
 > **Preview, version 0.9.0.** Tested in a browser with a simulated Pega. **Not tested inside a real Pega system yet.** Try it in a development environment first.
 
+## Help us test
+
+Can you try it on a phone, or in a Pega development system? Follow the [test sheet](TEST-SHEET.md) and tell us what you find. Saving to a real case is the part that most needs testing.
+
 ## Help and feedback
 
 - **Problems and ideas:** open a [GitHub issue](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/issues). Please don't include customer data or server addresses.
