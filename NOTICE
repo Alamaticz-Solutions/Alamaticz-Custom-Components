@@ -1,0 +1,21 @@
+Camera Capture for Pega Constellation
+Copyright 2026 Alamaticz
+
+This project is derived from the Constellation UI Gallery by Pegasystems Inc.
+(https://github.com/pegasystems/constellation-ui-gallery, branch release/2.0; the camera component comes from
+branch release/4.0),
+licensed under the Apache License, Version 2.0.
+
+The original Camera Capture component was contributed to that gallery by
+Gurbinder Singh working with Bits In Glass (https://www.bitsinglass.com).
+
+Alamaticz has modified the original files: components were removed, the camera
+component was renamed and rewritten as a form field, and the project configuration
+was changed.
+
+The built component includes exifr (https://github.com/MikeKovarik/exifr),
+Copyright (c) 2020 Mike Kovařík, Mutiny.cz, licensed under the MIT License.
+
+The built component includes city names and coordinates from GeoNames
+(https://www.geonames.org), licensed under the Creative Commons Attribution 4.0
+License (https://creativecommons.org/licenses/by/4.0/). Alamaticz shortened the list.

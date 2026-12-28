@@ -1,0 +1,245 @@
+{
+  "name": "Alamaticz_Custom_CameraCapture",
+  "label": "Camera capture",
+  "description": "Take or upload an image, edit it, read its metadata and attach it to the case",
+  "organization": "Alamaticz",
+  "version": "0.9.0",
+  "library": "Custom",
+  "allowedApplications": [],
+  "componentKey": "Alamaticz_Custom_CameraCapture",
+  "type": "Field",
+  "subtype": "Text",
+  "icon": "images/pz-text-input-active.svg",
+  "properties": [
+    {
+      "name": "label",
+      "label": "Field label",
+      "format": "TEXT"
+    },
+    {
+      "name": "hideLabel",
+      "label": "Hide label",
+      "format": "BOOLEAN"
+    },
+    {
+      "name": "readOnly",
+      "label": "Edit mode",
+      "format": "READONLY"
+    },
+    {
+      "name": "helperText",
+      "label": "Helper text",
+      "format": "TEXT"
+    },
+    {
+      "label": "Image",
+      "format": "GROUP",
+      "properties": [
+        {
+          "name": "allowCamera",
+          "label": "Allow camera",
+          "format": "BOOLEAN"
+        },
+        {
+          "name": "allowUpload",
+          "label": "Allow upload",
+          "format": "BOOLEAN"
+        },
+        {
+          "name": "preferredCamera",
+          "label": "Preferred camera",
+          "format": "SELECT",
+          "defaultValue": "environment",
+          "source": [
+            {
+              "key": "environment",
+              "value": "Rear"
+            },
+            {
+              "key": "user",
+              "value": "Front"
+            }
+          ]
+        },
+        {
+          "name": "maxFileSizeKB",
+          "label": "Maximum file size (KB)",
+          "format": "NUMBER"
+        },
+        {
+          "name": "compressImages",
+          "label": "Compress images over the limit",
+          "format": "BOOLEAN"
+        },
+        {
+          "name": "allowCrop",
+          "label": "Allow crop",
+          "format": "BOOLEAN"
+        },
+        {
+          "name": "allowText",
+          "label": "Allow text on the image",
+          "format": "BOOLEAN"
+        },
+        {
+          "name": "maxTextLength",
+          "label": "Maximum text length",
+          "format": "NUMBER"
+        },
+        {
+          "name": "attachmentCategory",
+          "label": "Attachment category",
+          "format": "TEXT"
+        }
+      ]
+    },
+    {
+      "label": "Metadata properties",
+      "format": "GROUP",
+      "collapsible": true,
+      "properties": [
+        {
+          "name": "MetadataHelp",
+          "format": "LABEL",
+          "variant": "primary",
+          "label": "Enter property names such as ImageWidth. Leave a name blank to skip that value. Each property must also be on this view, and it can be hidden."
+        },
+        {
+          "name": "captureLocation",
+          "label": "Capture location (personal data)",
+          "format": "BOOLEAN"
+        },
+        {
+          "name": "sourceProperty",
+          "label": "Source (Text)",
+          "format": "TEXT"
+        },
+        {
+          "name": "fileTypeProperty",
+          "label": "File type (Text)",
+          "format": "TEXT"
+        },
+        {
+          "name": "originalSizeProperty",
+          "label": "Original size in KB (Decimal)",
+          "format": "TEXT"
+        },
+        {
+          "name": "finalSizeProperty",
+          "label": "Saved size in KB (Decimal)",
+          "format": "TEXT"
+        },
+        {
+          "name": "widthProperty",
+          "label": "Width (Integer)",
+          "format": "TEXT"
+        },
+        {
+          "name": "heightProperty",
+          "label": "Height (Integer)",
+          "format": "TEXT"
+        },
+        {
+          "name": "editedProperty",
+          "label": "Edited (True/False)",
+          "format": "TEXT"
+        },
+        {
+          "name": "overlayTextProperty",
+          "label": "Text on the image (Text)",
+          "format": "TEXT"
+        },
+        {
+          "name": "takenOnProperty",
+          "label": "Taken on (Date & time)",
+          "format": "TEXT"
+        },
+        {
+          "name": "latitudeProperty",
+          "label": "Latitude (Decimal)",
+          "format": "TEXT"
+        },
+        {
+          "name": "longitudeProperty",
+          "label": "Longitude (Decimal)",
+          "format": "TEXT"
+        },
+        {
+          "name": "placeProperty",
+          "label": "Nearest place (Text)",
+          "format": "TEXT"
+        },
+        {
+          "name": "locationSourceProperty",
+          "label": "Location source (Text)",
+          "format": "TEXT"
+        },
+        {
+          "name": "deviceModelProperty",
+          "label": "Device model (Text)",
+          "format": "TEXT"
+        },
+        {
+          "name": "attachmentIdProperty",
+          "label": "Attachment ID (Text)",
+          "format": "TEXT"
+        },
+        {
+          "name": "jsonProperty",
+          "label": "All metadata as JSON (Text)",
+          "format": "TEXT"
+        }
+      ]
+    },
+    {
+      "label": "Conditions",
+      "format": "GROUP",
+      "properties": [
+        {
+          "name": "required",
+          "label": "Required",
+          "format": "REQUIRED",
+          "visibility": "(!readOnly = true)"
+        },
+        {
+          "name": "disabled",
+          "label": "Disabled",
+          "format": "DISABLED"
+        },
+        {
+          "name": "visibility",
+          "label": "Visibility",
+          "format": "VISIBILITY"
+        }
+      ]
+    },
+    {
+      "label": "Advanced",
+      "format": "GROUP",
+      "collapsible": true,
+      "properties": [
+        {
+          "name": "testId",
+          "label": "Test ID",
+          "format": "TEXT",
+          "ignorePattern": "[^-_\\p{N}\\p{L}]",
+          "includeAnnotations": false
+        }
+      ]
+    }
+  ],
+  "defaultConfig": {
+    "label": "@L $this.label",
+    "allowCamera": true,
+    "allowUpload": true,
+    "preferredCamera": "environment",
+    "maxFileSizeKB": 2048,
+    "compressImages": true,
+    "allowCrop": true,
+    "allowText": true,
+    "maxTextLength": 100,
+    "captureLocation": false,
+    "attachmentCategory": "File",
+    "detailFVLItem": true
+  }
+}
