@@ -4,7 +4,7 @@ A form field for Pega Constellation. The user takes a photo or uploads an image,
 
 > **Preview, version 0.11.0.** The component has been tested in a browser with a simulated Pega. **It has not been tested inside a real Pega system yet.** Try it in a development environment first, and please [report what you find](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/issues).
 
-![An image ready to save, with its type, size, date, location and nearest place](docs/images/review.png)
+![An image ready to save, with its type, size, date, location, nearest place and barcode](docs/images/review.png)
 
 ## Choose the right branch
 
@@ -31,9 +31,13 @@ Pega '26 is not supported yet.
 - **Place name.** Turns coordinates into the nearest city, such as `Chennai, India`. This happens inside the browser, so the location is not sent to a map service.
 - **Accessible.** Labels, keyboard control and status messages for screen readers.
 
-| Crop                                       | Add text                                         |
-| ------------------------------------------ | ------------------------------------------------ |
-| ![Cropping an image](docs/images/crop.png) | ![Adding text to an image](docs/images/text.png) |
+| Compress an image over the limit                                                         | Hide details                                                                           |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| ![A question to compress an image that is over the size limit](docs/images/compress.png) | ![Blacking out a name on an image](docs/images/hide.png)                               |
+| **Crop**                                                                                 | **Draw**                                                                               |
+| ![Cropping an image](docs/images/crop.png)                                               | ![Drawing an arrow on an image](docs/images/draw.png)                                  |
+| **Add text**                                                                             | **Your own look**                                                                      |
+| ![Adding text to an image](docs/images/text.png)                                         | ![The field with its own colors, font, border and button labels](docs/images/look.png) |
 
 ## Try it without Pega
 
