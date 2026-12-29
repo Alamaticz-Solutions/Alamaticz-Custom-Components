@@ -97,6 +97,8 @@ export type CameraCaptureProps = PropertyNames &
     maxFileSizeKB?: number | string;
     /** Makes an image smaller when it is over the limit */
     compressImages?: ConfigBoolean;
+    /** Asks the user first. When it is off, the image is compressed without asking. */
+    askBeforeCompress?: ConfigBoolean;
     allowCrop?: ConfigBoolean;
     allowText?: ConfigBoolean;
     /** Lets the user rotate and flip the image */
@@ -192,7 +194,9 @@ const hasSeveralCameras = async () => {
 };
 
 const formatSize = (bytes: number) =>
-  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${Number((bytes / 1024 / 1024).toFixed(1))} MB`;
 
 const stopStream = (stream: MediaStream | null) => stream?.getTracks().forEach((track) => track.stop());
 
@@ -240,6 +244,7 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
   const warnQuality = toBoolean(props.warnQuality, true);
   const readCodes = toBoolean(props.readCodes, false);
   const compress = toBoolean(props.compressImages, true);
+  const askBeforeCompress = toBoolean(props.askBeforeCompress, true);
   const captureLocation = toBoolean(props.captureLocation, false);
   const maxFileSizeKB = toPositive(props.maxFileSizeKB, 2048);
   const maxTextLength = toPositive(props.maxTextLength, 100);
@@ -260,6 +265,8 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
   const [history, setHistory] = useState<Edits[]>([NO_EDITS]);
   const [prepared, setPrepared] = useState<PreparedImage | null>(null);
   const [code, setCode] = useState<ScannedCode | null>(null);
+  /** The limit in bytes while the user is asked to compress, otherwise null */
+  const [askLimit, setAskLimit] = useState<number | null>(null);
   const [canSwitch, setCanSwitch] = useState(false);
   // Changes with every camera that is opened, so the video shows the new one
   const [cameraNumber, setCameraNumber] = useState(0);
@@ -276,6 +283,8 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
   const uploadIdRef = useRef('');
   // Each new action gets a number, so a slow result from an earlier action is ignored
   const jobRef = useRef(0);
+  // The answer counts for this image and its later edits
+  const compressAgreedRef = useRef(false);
 
   const edits = history[history.length - 1];
   const showSaved = phase === 'idle' && !!value && !replacing;
@@ -339,6 +348,7 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
     setPrepared(null);
     setCode(null);
     setPendingLink(null);
+    setAskLimit(null);
     setError('');
   };
 
@@ -349,12 +359,20 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
 
   const prepare = async (source: LoadedImage, nextEdits: Edits, isCurrent: () => boolean) => {
     const limitBytes = getLimitBytes(maxFileSizeKB, getPegaLimitMB());
+    const mustAsk = compress && askBeforeCompress && !compressAgreedRef.current;
+    setAskLimit(null);
     setPrepared(null);
     setCode(null);
     setError('');
     goTo('working', t('Preparing the image'));
     try {
-      const result = await prepareImage(source.file, source.type, source.bitmap, nextEdits, { limitBytes, compress });
+      // Compressing a large image blocks the page for a moment, so the message has to be visible first
+      await nextPaint();
+      if (!isCurrent()) return;
+      const result = await prepareImage(source.file, source.type, source.bitmap, nextEdits, {
+        limitBytes,
+        compress: compress && !mustAsk,
+      });
       if (!isCurrent()) return;
       if (readCodes) {
         setMessage(t('Looking for a barcode'));
@@ -371,6 +389,11 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
       );
     } catch (reason) {
       if (!isCurrent()) return;
+      if (mustAsk && reason instanceof ImageTooLargeError) {
+        setAskLimit(limitBytes);
+        goTo('review', t('This image is over the limit. You can compress it.'));
+        return;
+      }
       fail(
         reason instanceof ImageTooLargeError
           ? t('This image is over the {0} limit. Crop it or choose a smaller one.', formatSize(limitBytes))
@@ -408,6 +431,7 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
         bitmap,
         quality: warnQuality ? tryCheck(() => checkQuality(bitmap)) : null,
       };
+      compressAgreedRef.current = false;
       setImage(loaded);
       setHistory([NO_EDITS]);
       await prepare(loaded, NO_EDITS, isCurrent);
@@ -510,6 +534,12 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
     if (!image) return;
     setHistory((current) => [...current, nextEdits]);
     prepare(image, nextEdits, startJob());
+  };
+
+  const agreeToCompress = () => {
+    if (!image) return;
+    compressAgreedRef.current = true;
+    prepare(image, edits, startJob());
   };
 
   const undo = () => {
@@ -824,11 +854,25 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
                     <Text>{qualityWarning}</Text>
                   </div>
                 )}
+                {askLimit !== null && (
+                  <div className='notice'>
+                    <Text as='p'>
+                      {image.file.size > askLimit
+                        ? t('This image is {0}. The limit is {1}.', formatSize(image.file.size), formatSize(askLimit))
+                        : t('With your changes, this image is over the {0} limit.', formatSize(askLimit))}
+                    </Text>
+                    <div className='buttons'>
+                      <Button variant='primary' data-look='main' disabled={disabled} onClick={agreeToCompress}>
+                        {t('Compress to {0}', formatSize(askLimit))}
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 {details.length > 0 && <FieldValueList fields={details} />}
                 <div className='buttons'>
                   <Button
-                    variant='primary'
-                    data-look='main'
+                    variant={askLimit === null ? 'primary' : 'secondary'}
+                    data-look={askLimit === null ? 'main' : undefined}
                     disabled={!prepared || disabled}
                     onClick={() => {
                       save(pendingLink);

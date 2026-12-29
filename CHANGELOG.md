@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.0 (preview)
+
+Not tested inside a real Pega system yet.
+
+### Added
+
+- When an image is over the limit, the user sees its size and the limit, and is asked to compress it. Turn off **Ask before compressing** to compress without asking.
+
+### Changed
+
+- **Ask before compressing** is on by default. Earlier versions compressed without asking.
+- A compressed image stays as close to the limit as quality allows, instead of ending far below it
+- With a high limit, a large photo keeps up to 100 megapixels on a computer. It was 16 before, and still is on phones.
+
 ## 0.10.0 (preview)
 
 Not tested inside a real Pega system yet.

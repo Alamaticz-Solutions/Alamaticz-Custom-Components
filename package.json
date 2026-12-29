@@ -1,6 +1,6 @@
 {
   "name": "constellation-camera-capture",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Camera capture and image upload field for Pega Constellation",
   "keywords": [
     "pega",

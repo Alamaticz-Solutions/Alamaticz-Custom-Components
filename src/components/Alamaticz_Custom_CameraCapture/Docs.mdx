@@ -74,6 +74,8 @@ Editing can remove, cover or change part of a document. Turn off `allowCrop`, `a
 ## Limits
 
 - The lower of `maxFileSizeKB` and the Pega limit applies.
+- An image over the limit is not saved until the user agrees to compress it. Turn off `askBeforeCompress` to compress without asking.
+- The compressed image can be well below a high limit, because more bytes would not make it look better.
 - Compression stops at a long side of 1000 pixels, so that text stays readable. If the image is still too large, it is not saved.
 - A barcode that is small, blurred or badly lit can be missed.
 - Some browsers can't open HEIC images. The user is then asked for a JPEG or PNG.

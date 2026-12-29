@@ -215,8 +215,12 @@ const StyledCameraCapture = styled.div(({ theme, $look }: StyledProps) => {
       background: #fff4e5;
     }
 
+    .notice p {
+      margin: 0 0 0.5rem;
+    }
+
     && .frame .notice,
-    && .frame .notice * {
+    && .frame .notice :not(button, button *) {
       color: #1f1f1f;
     }
 
