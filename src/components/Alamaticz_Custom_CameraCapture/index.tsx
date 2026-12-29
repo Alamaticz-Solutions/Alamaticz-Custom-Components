@@ -13,6 +13,7 @@ import {
   withConfiguration,
 } from '@pega/cosmos-react-core';
 import '../shared/create-nonce';
+import { getLook, type AppearanceProps } from './appearance';
 import {
   LinkError,
   cancelUpload,
@@ -26,6 +27,7 @@ import {
   writeMetadata,
   type PropertyNames,
 } from './attachments';
+import { readCode, type ScannedCode } from './barcode';
 import { ImageTooLargeError, decodeImage, getLimitBytes, prepareImage, type PreparedImage } from './compress';
 import { NO_EDITS, hasEdits, renderImage, type Edits } from './edit';
 import { ImageEditor, type EditMode, type Translate } from './ImageEditor';
@@ -41,48 +43,91 @@ import {
   type ImageSource,
 } from './metadata';
 import { findPlace } from './places';
+import { checkQuality, type Quality } from './quality';
 import StyledCameraCapture from './styles';
 
 const PREVIEW_SIDE = 1000;
+/** The largest copy that the barcode reader looks at */
+const CODE_SIDE = 1600;
 const LOCATION_TIMEOUT = 10_000;
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
 
 type ConfigBoolean = boolean | 'true' | 'false';
 
-export type CameraCaptureProps = PropertyNames & {
-  getPConnect: any;
-  label: string;
-  /** File name of the saved image */
-  value?: string;
-  helperText?: string;
-  validatemessage?: string;
-  hideLabel?: ConfigBoolean;
-  disabled?: ConfigBoolean;
-  readOnly?: ConfigBoolean;
-  required?: ConfigBoolean;
-  displayMode?: string;
-  testId?: string;
-  /** Lets the user take a photo with the camera */
-  allowCamera?: ConfigBoolean;
-  /** Lets the user choose an existing image */
-  allowUpload?: ConfigBoolean;
-  /** Camera to open first on devices with more than one */
-  preferredCamera?: 'environment' | 'user';
-  /** Largest file to save, in KB. The Pega limit is used if it is lower. */
-  maxFileSizeKB?: number | string;
-  /** Makes an image smaller when it is over the limit */
-  compressImages?: ConfigBoolean;
-  allowCrop?: ConfigBoolean;
-  allowText?: ConfigBoolean;
-  maxTextLength?: number | string;
-  /** Saves the location. Off by default, because it is personal data. */
-  captureLocation?: ConfigBoolean;
-  /** Attachment category of the case type */
-  attachmentCategory?: string;
+/** Button texts. A blank one keeps the standard text. */
+type LabelProps = {
+  openCameraLabel?: string;
+  chooseImageLabel?: string;
+  takePhotoLabel?: string;
+  switchCameraLabel?: string;
+  turnOffCameraLabel?: string;
+  useImageLabel?: string;
+  chooseAnotherLabel?: string;
+  cropLabel?: string;
+  rotateLabel?: string;
+  hideDetailsLabel?: string;
+  drawLabel?: string;
+  addTextLabel?: string;
+  replaceLabel?: string;
+  removeLabel?: string;
 };
 
+export type CameraCaptureProps = PropertyNames &
+  LabelProps &
+  AppearanceProps & {
+    getPConnect: any;
+    label: string;
+    /** File name of the saved image */
+    value?: string;
+    helperText?: string;
+    validatemessage?: string;
+    hideLabel?: ConfigBoolean;
+    disabled?: ConfigBoolean;
+    readOnly?: ConfigBoolean;
+    required?: ConfigBoolean;
+    displayMode?: string;
+    testId?: string;
+    /** Lets the user take a photo with the camera */
+    allowCamera?: ConfigBoolean;
+    /** Lets the user choose an existing image */
+    allowUpload?: ConfigBoolean;
+    /** Camera to open first on devices with more than one */
+    preferredCamera?: 'environment' | 'user';
+    /** Largest file to save, in KB. The Pega limit is used if it is lower. */
+    maxFileSizeKB?: number | string;
+    /** Makes an image smaller when it is over the limit */
+    compressImages?: ConfigBoolean;
+    allowCrop?: ConfigBoolean;
+    allowText?: ConfigBoolean;
+    /** Lets the user rotate and flip the image */
+    allowRotate?: ConfigBoolean;
+    /** Lets the user black out or blur parts of the image */
+    allowHide?: ConfigBoolean;
+    /** Lets the user draw arrows, boxes and circles */
+    allowDraw?: ConfigBoolean;
+    /** Shows a button to change cameras on devices with more than one */
+    allowCameraSwitch?: ConfigBoolean;
+    /** Warns about a blurry or dark image. The user can still save it. */
+    warnQuality?: ConfigBoolean;
+    /** Reads a QR code or barcode in the image */
+    readCodes?: ConfigBoolean;
+    maxTextLength?: number | string;
+    /** Saves the location. Off by default, because it is personal data. */
+    captureLocation?: ConfigBoolean;
+    /** Attachment category of the case type */
+    attachmentCategory?: string;
+  };
+
 type Phase = 'idle' | 'camera' | 'working' | 'review' | 'edit' | 'saving';
-type LoadedImage = { file: Blob; name: string; type: string; source: ImageSource; info: ExifInfo; bitmap: ImageBitmap };
+type LoadedImage = {
+  file: Blob;
+  name: string;
+  type: string;
+  source: ImageSource;
+  info: ExifInfo;
+  bitmap: ImageBitmap;
+  quality: Quality | null;
+};
 type PendingLink = { error: LinkError; fileName: string; prepared: PreparedImage };
 
 const toBoolean = (value: unknown, fallback: boolean) => {
@@ -109,10 +154,61 @@ const getLocation = (): Promise<GeoPoint | null> =>
     );
   });
 
+/** Lets the browser show the progress message before work that blocks the page. */
+const nextPaint = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 30);
+  });
+
+/** Runs an optional check. A failure in it must never stop the user from saving the image. */
+const tryCheck = <T,>(check: () => T): T | null => {
+  try {
+    return check();
+  } catch {
+    return null;
+  }
+};
+
+const VIDEO_SIZE = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+
+/** Describes the camera to open next: the other side of a phone, or the next camera of a computer. */
+const getOtherCamera = async (stream: MediaStream | null): Promise<MediaTrackConstraints | null> => {
+  const settings = stream?.getVideoTracks()[0]?.getSettings();
+  if (settings?.facingMode === 'environment') return { facingMode: { ideal: 'user' } };
+  if (settings?.facingMode === 'user') return { facingMode: { ideal: 'environment' } };
+  const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'videoinput');
+  const position = cameras.findIndex((camera) => camera.deviceId === settings?.deviceId);
+  const next = cameras[(position + 1) % cameras.length];
+  return next?.deviceId ? { deviceId: { exact: next.deviceId } } : null;
+};
+
+const hasSeveralCameras = async () => {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.filter((device) => device.kind === 'videoinput').length > 1;
+  } catch {
+    return false;
+  }
+};
+
 const formatSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 const stopStream = (stream: MediaStream | null) => stream?.getTracks().forEach((track) => track.stop());
+
+type Tool = { mode: EditMode; allowed: boolean; label: string };
+
+const ToolButtons = ({ tools, onOpen }: { tools: Tool[]; onOpen: (mode: EditMode) => void }) => (
+  <>
+    {tools
+      .filter((tool) => tool.allowed)
+      .map(({ mode, label }) => (
+        <Button key={mode} onClick={() => onOpen(mode)}>
+          {label}
+        </Button>
+      ))}
+  </>
+);
 
 export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
   const {
@@ -137,6 +233,12 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
   const allowUpload = toBoolean(props.allowUpload, true);
   const allowCrop = toBoolean(props.allowCrop, true);
   const allowText = toBoolean(props.allowText, true);
+  const allowRotate = toBoolean(props.allowRotate, true);
+  const allowHide = toBoolean(props.allowHide, true);
+  const allowDraw = toBoolean(props.allowDraw, true);
+  const allowCameraSwitch = toBoolean(props.allowCameraSwitch, true);
+  const warnQuality = toBoolean(props.warnQuality, true);
+  const readCodes = toBoolean(props.readCodes, false);
   const compress = toBoolean(props.compressImages, true);
   const captureLocation = toBoolean(props.captureLocation, false);
   const maxFileSizeKB = toPositive(props.maxFileSizeKB, 2048);
@@ -148,12 +250,19 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
       pConn.getLocalizedValue(text) ?? text,
     );
 
+  const labelOr = (custom: string | undefined, standard: string) => custom?.trim() || standard;
+  const look = getLook(props);
+
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [image, setImage] = useState<LoadedImage | null>(null);
   const [history, setHistory] = useState<Edits[]>([NO_EDITS]);
   const [prepared, setPrepared] = useState<PreparedImage | null>(null);
+  const [code, setCode] = useState<ScannedCode | null>(null);
+  const [canSwitch, setCanSwitch] = useState(false);
+  // Changes with every camera that is opened, so the video shows the new one
+  const [cameraNumber, setCameraNumber] = useState(0);
   const [editMode, setEditMode] = useState<EditMode>('crop');
   const [progress, setProgress] = useState(0);
   const [replacing, setReplacing] = useState(false);
@@ -210,7 +319,7 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
       moveFocusRef.current = false;
       panelRef.current?.focus();
     }
-  }, [phase, replacing, showSaved]);
+  }, [phase, replacing, showSaved, cameraNumber]);
 
   const place = useMemo(
     () => (captureLocation ? findPlace(image?.info.location ?? null) : null),
@@ -228,6 +337,7 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
     setImage(null);
     setHistory([NO_EDITS]);
     setPrepared(null);
+    setCode(null);
     setPendingLink(null);
     setError('');
   };
@@ -240,13 +350,25 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
   const prepare = async (source: LoadedImage, nextEdits: Edits, isCurrent: () => boolean) => {
     const limitBytes = getLimitBytes(maxFileSizeKB, getPegaLimitMB());
     setPrepared(null);
+    setCode(null);
     setError('');
     goTo('working', t('Preparing the image'));
     try {
       const result = await prepareImage(source.file, source.type, source.bitmap, nextEdits, { limitBytes, compress });
       if (!isCurrent()) return;
+      if (readCodes) {
+        setMessage(t('Looking for a barcode'));
+        await nextPaint();
+        if (!isCurrent()) return;
+        // Reads the edited image, so a code that the user hid or cropped away is not saved
+        setCode(tryCheck(() => readCode(renderImage(source.bitmap, nextEdits, CODE_SIDE))));
+      }
       setPrepared(result);
-      goTo('review', t('Image ready. Check it, then use it.'));
+      const warned = source.quality?.blurry || source.quality?.dark;
+      goTo(
+        'review',
+        warned ? t('Image ready, but it may be hard to read. Check it.') : t('Image ready. Check it, then use it.'),
+      );
     } catch (reason) {
       if (!isCurrent()) return;
       fail(
@@ -277,7 +399,15 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
         return;
       }
       // Keeps the user's file as it is, but with the type found in its content
-      const loaded: LoadedImage = { file: new Blob([buffer], { type }), name, type, source, info, bitmap };
+      const loaded: LoadedImage = {
+        file: new Blob([buffer], { type }),
+        name,
+        type,
+        source,
+        info,
+        bitmap,
+        quality: warnQuality ? tryCheck(() => checkQuality(bitmap)) : null,
+      };
       setImage(loaded);
       setHistory([NO_EDITS]);
       await prepare(loaded, NO_EDITS, isCurrent);
@@ -292,14 +422,18 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
     setMessage(t('Starting the camera'));
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: preferredCamera }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: { ideal: preferredCamera }, ...VIDEO_SIZE },
       });
       if (!isCurrent()) {
         stopStream(stream);
         return;
       }
       streamRef.current = stream;
+      setCameraNumber((number) => number + 1);
       goTo('camera', t('The camera is on'));
+      // Browsers list the cameras only after the user has allowed one
+      const several = allowCameraSwitch && (await hasSeveralCameras());
+      if (isCurrent()) setCanSwitch(several);
     } catch {
       if (!isCurrent()) return;
       fail(
@@ -307,6 +441,38 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
           ? t('The camera is blocked or not available. You can choose an image instead.')
           : t('The camera is blocked or not available. Allow the camera in your browser and try again.'),
       );
+    }
+  };
+
+  const switchCamera = async () => {
+    const isCurrent = startJob();
+    const previous = streamRef.current?.getVideoTracks()[0]?.getSettings().deviceId;
+    const open = (camera: MediaTrackConstraints) =>
+      navigator.mediaDevices.getUserMedia({ video: { ...camera, ...VIDEO_SIZE } });
+    setError('');
+    setMessage(t('Switching the camera'));
+    try {
+      const next = await getOtherCamera(streamRef.current);
+      if (!isCurrent()) return;
+      // Many phones can't open a second camera while the first one is on
+      closeCamera();
+      let failed = !next;
+      const stream = await open(next ?? { facingMode: { ideal: preferredCamera } }).catch(() => {
+        failed = true;
+        return open(previous ? { deviceId: { exact: previous } } : { facingMode: { ideal: preferredCamera } });
+      });
+      if (!isCurrent()) {
+        stopStream(stream);
+        return;
+      }
+      streamRef.current = stream;
+      setCameraNumber((number) => number + 1);
+      setMessage(failed ? '' : t('The camera is switched'));
+      if (failed) setError(t('The other camera is not available.'));
+    } catch {
+      if (!isCurrent()) return;
+      closeCamera();
+      fail(t('The camera is blocked or not available. Allow the camera in your browser and try again.'));
     }
   };
 
@@ -412,6 +578,8 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
         height: result.height,
         edited: hasEdits(edits),
         overlayText: edits.text?.value ?? null,
+        code,
+        quality: image.quality,
         attachmentId: attachmentId || null,
         includeLocation: captureLocation,
       });
@@ -463,6 +631,30 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
     return <FieldValueList variant='stacked' fields={[{ name: hideLabel ? '' : label, value: content }]} />;
   }
 
+  const qualityWarning = (() => {
+    const { blurry, dark } = image?.quality ?? { blurry: false, dark: false };
+    if (blurry && dark) return t('This image looks blurry and dark. Consider another one if the details matter.');
+    if (blurry) return t('This image looks blurry. Consider another one if the details matter.');
+    return dark ? t('This image looks dark. Consider another one if the details matter.') : '';
+  })();
+
+  const openEditor = (mode: EditMode) => {
+    setEditMode(mode);
+    goTo('edit');
+  };
+
+  const tools: Tool[] = [
+    { mode: 'crop', allowed: allowCrop, label: labelOr(props.cropLabel, t('Crop')) },
+    { mode: 'turn', allowed: allowRotate, label: labelOr(props.rotateLabel, t('Rotate')) },
+    { mode: 'hide', allowed: allowHide, label: labelOr(props.hideDetailsLabel, t('Hide details')) },
+    { mode: 'draw', allowed: allowDraw, label: labelOr(props.drawLabel, t('Draw')) },
+    {
+      mode: 'text',
+      allowed: allowText,
+      label: edits.text ? t('Change text') : labelOr(props.addTextLabel, t('Add text')),
+    },
+  ];
+
   const details =
     image && prepared
       ? [
@@ -487,167 +679,174 @@ export const AlamaticzCustomCameraCapture = (props: CameraCaptureProps) => {
                 { name: t('Nearest place'), value: place ?? t('Not available') },
               ]
             : []),
+          ...(readCodes
+            ? [
+                {
+                  name: t('Barcode'), // Text on its own would turn a web address into a link, and a scanned address can't be trusted
+                  value: <Text>{code ? `${code.value} (${code.format})` : t('None found')}</Text>,
+                },
+              ]
+            : []),
         ]
       : [];
 
   return (
-    <FormField
-      as='fieldset'
-      labelAs='legend'
-      label={label}
-      labelHidden={hideLabel}
-      required={required}
-      disabled={disabled}
-      status={error || validatemessage ? 'error' : undefined}
-      info={error || validatemessage || helperText}
-      testId={testId}
-    >
-      <StyledCameraCapture>
-        <VisuallyHiddenText role='status' aria-live='polite'>
-          {message}
-        </VisuallyHiddenText>
-        <div ref={panelRef} className='panel' tabIndex={-1}>
-          {showSaved && (
-            <Flex container={{ direction: 'column', gap: 1 }}>
-              <Text>{t('Saved image: {0}', value)}</Text>
-              {confirmRemove ? (
+    <StyledCameraCapture $look={look}>
+      <FormField
+        as='fieldset'
+        labelAs='legend'
+        label={label}
+        labelHidden={hideLabel}
+        required={required}
+        disabled={disabled}
+        status={error || validatemessage ? 'error' : undefined}
+        info={error || validatemessage || helperText}
+        testId={testId}
+      >
+        <div className='frame'>
+          <VisuallyHiddenText role='status' aria-live='polite'>
+            {message}
+          </VisuallyHiddenText>
+          <div ref={panelRef} className='panel' tabIndex={-1}>
+            {showSaved && (
+              <Flex container={{ direction: 'column', gap: 1 }}>
+                <Text>{t('Saved image: {0}', value)}</Text>
+                {confirmRemove ? (
+                  <div className='buttons'>
+                    <Text>{t('Remove this image from the case?')}</Text>
+                    <Button variant='primary' data-look='main' onClick={remove} disabled={disabled}>
+                      {t('Yes, remove it')}
+                    </Button>
+                    <Button onClick={() => setConfirmRemove(false)}>{t('Keep it')}</Button>
+                  </div>
+                ) : (
+                  <div className='buttons'>
+                    <Button
+                      disabled={disabled}
+                      onClick={() => {
+                        setError('');
+                        setReplacing(true);
+                        goTo('idle');
+                      }}
+                    >
+                      {labelOr(props.replaceLabel, t('Replace'))}
+                    </Button>
+                    <Button disabled={disabled} onClick={() => setConfirmRemove(true)}>
+                      {labelOr(props.removeLabel, t('Remove'))}
+                    </Button>
+                  </div>
+                )}
+              </Flex>
+            )}
+
+            {phase === 'idle' && !showSaved && (
+              <Flex container={{ direction: 'column', gap: 1 }}>
                 <div className='buttons'>
-                  <Text>{t('Remove this image from the case?')}</Text>
-                  <Button variant='primary' onClick={remove} disabled={disabled}>
-                    {t('Yes, remove it')}
-                  </Button>
-                  <Button onClick={() => setConfirmRemove(false)}>{t('Keep it')}</Button>
+                  {allowCamera && (
+                    <Button variant='primary' data-look='main' onClick={openCamera} disabled={disabled}>
+                      {labelOr(props.openCameraLabel, t('Open camera'))}
+                    </Button>
+                  )}
+                  {replacing && (
+                    <Button
+                      onClick={() => {
+                        reset();
+                        setReplacing(false);
+                        goTo('idle');
+                      }}
+                    >
+                      {t('Keep the saved image')}
+                    </Button>
+                  )}
                 </div>
-              ) : (
-                <div className='buttons'>
-                  <Button
+                {allowUpload && (
+                  <FileInput
+                    label={labelOr(props.chooseImageLabel, t('Choose an image'))}
+                    accept={ACCEPT}
                     disabled={disabled}
-                    onClick={() => {
-                      setError('');
-                      setReplacing(true);
-                      goTo('idle');
+                    onFilesAdded={(files) => {
+                      if (files[0]) loadImage(files[0], files[0].name, 'Upload');
                     }}
-                  >
-                    {t('Replace')}
-                  </Button>
-                  <Button disabled={disabled} onClick={() => setConfirmRemove(true)}>
-                    {t('Remove')}
-                  </Button>
-                </div>
-              )}
-            </Flex>
-          )}
+                  />
+                )}
+              </Flex>
+            )}
 
-          {phase === 'idle' && !showSaved && (
-            <Flex container={{ direction: 'column', gap: 1 }}>
-              <div className='buttons'>
-                {allowCamera && (
-                  <Button variant='primary' onClick={openCamera} disabled={disabled}>
-                    {t('Open camera')}
-                  </Button>
-                )}
-                {replacing && (
-                  <Button
-                    onClick={() => {
-                      reset();
-                      setReplacing(false);
-                      goTo('idle');
-                    }}
-                  >
-                    {t('Keep the saved image')}
-                  </Button>
-                )}
-              </div>
-              {allowUpload && (
-                <FileInput
-                  label={t('Choose an image')}
-                  accept={ACCEPT}
-                  disabled={disabled}
-                  onFilesAdded={(files) => {
-                    if (files[0]) loadImage(files[0], files[0].name, 'Upload');
-                  }}
+            {phase === 'camera' && (
+              <Flex container={{ direction: 'column', gap: 1 }}>
+                <video
+                  ref={videoRef}
+                  className='camera-video'
+                  autoPlay
+                  playsInline
+                  muted
+                  aria-label={t('Camera view')}
                 />
-              )}
-            </Flex>
-          )}
+                <div className='buttons'>
+                  <Button variant='primary' data-look='main' onClick={takePhoto}>
+                    {labelOr(props.takePhotoLabel, t('Take photo'))}
+                  </Button>
+                  {canSwitch && (
+                    <Button onClick={switchCamera}>{labelOr(props.switchCameraLabel, t('Switch camera'))}</Button>
+                  )}
+                  <Button onClick={startOver}>{labelOr(props.turnOffCameraLabel, t('Turn off camera'))}</Button>
+                </div>
+              </Flex>
+            )}
 
-          {phase === 'camera' && (
-            <Flex container={{ direction: 'column', gap: 1 }}>
-              <video ref={videoRef} className='camera-video' autoPlay playsInline muted aria-label={t('Camera view')} />
-              <div className='buttons'>
-                <Button variant='primary' onClick={takePhoto}>
-                  {t('Take photo')}
-                </Button>
-                <Button onClick={startOver}>{t('Turn off camera')}</Button>
-              </div>
-            </Flex>
-          )}
+            {(phase === 'working' || phase === 'saving') && (
+              <Flex container={{ gap: 1, alignItems: 'center' }} aria-busy='true'>
+                <Progress placement='inline' variant='ring' />
+                <Text>{progress > 0 && phase === 'saving' ? t('{0} ({1}%)', message, progress) : message}</Text>
+              </Flex>
+            )}
 
-          {(phase === 'working' || phase === 'saving') && (
-            <Flex container={{ gap: 1, alignItems: 'center' }} aria-busy='true'>
-              <Progress placement='inline' variant='ring' />
-              <Text>{progress > 0 && phase === 'saving' ? t('{0} ({1}%)', message, progress) : message}</Text>
-            </Flex>
-          )}
-
-          {phase === 'edit' && image && (
-            <ImageEditor
-              mode={editMode}
-              image={image.bitmap}
-              edits={edits}
-              maxTextLength={maxTextLength}
-              t={t}
-              onApply={applyEdits}
-              onCancel={() => goTo('review')}
-            />
-          )}
-
-          {phase === 'review' && image && preview && (
-            <Flex container={{ direction: 'column', gap: 1 }}>
-              <ImagePreview
-                image={preview}
-                label={edits.text ? t('Image with the text: {0}', edits.text.value) : t('Image to save')}
+            {phase === 'edit' && image && (
+              <ImageEditor
+                mode={editMode}
+                image={image.bitmap}
+                edits={edits}
+                maxTextLength={maxTextLength}
+                t={t}
+                onApply={applyEdits}
+                onCancel={() => goTo('review')}
               />
-              {details.length > 0 && <FieldValueList fields={details} />}
-              <div className='buttons'>
-                <Button
-                  variant='primary'
-                  disabled={!prepared || disabled}
-                  onClick={() => {
-                    save(pendingLink);
-                  }}
-                >
-                  {pendingLink ? t('Try again') : t('Use this image')}
-                </Button>
-                {allowCrop && !pendingLink && (
+            )}
+
+            {phase === 'review' && image && preview && (
+              <Flex container={{ direction: 'column', gap: 1 }}>
+                <ImagePreview
+                  image={preview}
+                  label={edits.text ? t('Image with the text: {0}', edits.text.value) : t('Image to save')}
+                />
+                {qualityWarning && (
+                  <div className='notice'>
+                    <Text>{qualityWarning}</Text>
+                  </div>
+                )}
+                {details.length > 0 && <FieldValueList fields={details} />}
+                <div className='buttons'>
                   <Button
+                    variant='primary'
+                    data-look='main'
+                    disabled={!prepared || disabled}
                     onClick={() => {
-                      setEditMode('crop');
-                      goTo('edit');
+                      save(pendingLink);
                     }}
                   >
-                    {t('Crop')}
+                    {pendingLink ? t('Try again') : labelOr(props.useImageLabel, t('Use this image'))}
                   </Button>
-                )}
-                {allowText && !pendingLink && (
-                  <Button
-                    onClick={() => {
-                      setEditMode('text');
-                      goTo('edit');
-                    }}
-                  >
-                    {edits.text ? t('Change text') : t('Add text')}
-                  </Button>
-                )}
-                {history.length > 1 && !pendingLink && <Button onClick={undo}>{t('Undo')}</Button>}
-                {hasEdits(edits) && !pendingLink && <Button onClick={resetEdits}>{t('Reset')}</Button>}
-                <Button onClick={startOver}>{t('Choose another')}</Button>
-              </div>
-            </Flex>
-          )}
+                  {!pendingLink && <ToolButtons tools={tools} onOpen={openEditor} />}
+                  {history.length > 1 && !pendingLink && <Button onClick={undo}>{t('Undo')}</Button>}
+                  {hasEdits(edits) && !pendingLink && <Button onClick={resetEdits}>{t('Reset')}</Button>}
+                  <Button onClick={startOver}>{labelOr(props.chooseAnotherLabel, t('Choose another'))}</Button>
+                </div>
+              </Flex>
+            )}
+          </div>
         </div>
-      </StyledCameraCapture>
-    </FormField>
+      </FormField>
+    </StyledCameraCapture>
   );
 };
 

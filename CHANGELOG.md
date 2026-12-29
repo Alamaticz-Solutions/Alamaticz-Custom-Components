@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.10.0 (preview)
+
+Not tested inside a real Pega system yet.
+
+### Added
+
+- Rotate and flip
+- Hide details: black out or blur parts of the image for good
+- Draw arrows, boxes and circles
+- Switch between cameras while taking a photo
+- A warning when an image looks blurry or dark. The user can still save it.
+- Read a QR code or barcode and save its value and type. Off by default.
+- Appearance settings: button colors, shape and position, font, text size and color, border, corners and background
+- Your own text for 14 buttons and labels
+
+### Changed
+
+- The JSON layout is now `schemaVersion` 2, with `code` and `quality` added. Nothing was removed or renamed.
+- Rotate, hide details, draw, camera switching and the quality warning are **on** by default. Turn off what you don't need, especially for identity documents.
+- The built component is larger, because it contains a barcode reader
+
+### Fixed
+
+- Buttons are no longer indented when they wrap to a new line
+
 ## 0.9.0 (preview)
 
 First public version, for Pega '25 (25.1.x). Not tested inside a real Pega system yet.

@@ -29,6 +29,9 @@ export const METADATA_PROPERTIES = {
   placeProperty: 'ImagePlace',
   locationSourceProperty: 'ImageLocationSource',
   deviceModelProperty: 'ImageDeviceModel',
+  codeProperty: 'ImageBarcode',
+  codeFormatProperty: 'ImageBarcodeType',
+  qualityProperty: 'ImageQuality',
   attachmentIdProperty: 'ImageAttachmentID',
   jsonProperty: 'ImageMetadataJSON',
 };

@@ -5,7 +5,7 @@ import * as DemoStories from './demo.stories';
 
 # Overview
 
-**Camera capture** is a form field. The user takes a photo or uploads an image, can crop it and add text, and saves it as a case attachment. The field reads the image details and writes them to case properties.
+**Camera capture** is a form field. The user takes a photo or uploads an image, can edit it, and saves it as a case attachment. The field reads the image details and writes them to case properties.
 
 Saving is simulated in this demo. Nothing leaves your browser.
 
@@ -42,6 +42,9 @@ Place the field on a step **after** the case is created. Before that, there is n
 | `placeProperty`          | Text          | If the user allows  | If the file has it  |
 | `locationSourceProperty` | Text          | `Device` or `None`  | `EXIF` or `None`    |
 | `deviceModelProperty`    | Text          | Blank               | If the file has it  |
+| `codeProperty`           | Text          | If a code is found  | If a code is found  |
+| `codeFormatProperty`     | Text          | If a code is found  | If a code is found  |
+| `qualityProperty`        | Text          | If the check is on  | If the check is on  |
 | `attachmentIdProperty`   | Text          | Yes                 | Yes                 |
 | `jsonProperty`           | Text          | Everything, as JSON | Everything, as JSON |
 
@@ -50,6 +53,15 @@ Place the field on a step **after** the case is created. Before that, there is n
 - Many photos have a time but no time zone. The date property then assumes the time zone of the user's device. The JSON keeps the original local time.
 - **This is not proof.** A user can change the data in a photo or the clock of a device.
 
+- `codeProperty` holds the first QR code or barcode in the saved image. Turn on `readCodes` to use it. Treat the value as untrusted: anyone can print a code.
+- `qualityProperty` is `Good`, `Blurry`, `Dark` or `Blurry and dark`. It is a hint and can be wrong.
+
+## Appearance
+
+Enter colors as hex codes such as `#0B5FFF`. A blank or invalid value keeps the Pega theme. If you set a background color but no text color, black or white text is chosen to stay readable. If you choose a text color yourself, check that it is easy to read.
+
+See the **Custom Look** story for an example. A blank button label keeps the standard text.
+
 ## Privacy
 
 - Location is off by default. When it is off, it is left out of the properties and the JSON.
@@ -57,12 +69,13 @@ Place the field on a step **after** the case is created. Before that, there is n
 
 ## Identity documents
 
-Cropping can remove part of a document, and text can cover it. Turn off `allowCrop` and `allowText` for identity documents.
+Editing can remove, cover or change part of a document. Turn off `allowCrop`, `allowRotate`, `allowHide`, `allowDraw` and `allowText` for identity documents.
 
 ## Limits
 
 - The lower of `maxFileSizeKB` and the Pega limit applies.
 - Compression stops at a long side of 1000 pixels, so that text stays readable. If the image is still too large, it is not saved.
+- A barcode that is small, blurred or badly lit can be missed.
 - Some browsers can't open HEIC images. The user is then asked for a JPEG or PNG.
 - An image is attached as soon as the user selects **Use this image**. If they then leave without submitting the form, it stays on the case.
 
