@@ -1,8 +1,8 @@
 # Camera Capture for Pega Constellation
 
-A form field for Pega Constellation. The user takes a photo or uploads an image, crops it, adds text, and saves it to the case as an attachment. The field also saves the image details, such as the date, location and nearest city.
+A form field for Pega Constellation. The user takes a photo or uploads an image, edits it, and saves it to the case as an attachment. The field also saves the image details, such as the date, location and nearest city.
 
-> **Preview, version 0.9.0.** The component has been tested in a browser with a simulated Pega. **It has not been tested inside a real Pega system yet.** Try it in a development environment first, and please [report what you find](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/issues).
+> **Preview, version 0.10.0.** The component has been tested in a browser with a simulated Pega. **It has not been tested inside a real Pega system yet.** Try it in a development environment first, and please [report what you find](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/issues).
 
 ![An image ready to save, with its type, size, date, location and nearest place](docs/images/review.png)
 
@@ -21,7 +21,11 @@ Pega '26 is not supported yet.
 ## What it does
 
 - **Camera or upload.** Uses the rear or front camera, or accepts a JPEG, PNG, WebP or HEIC file.
-- **Crop and text.** Works with a mouse, touch or keyboard. The text becomes part of the saved image.
+- **Editing.** Crop, rotate, flip, add text, and draw arrows, boxes and circles. Works with a mouse, touch or keyboard.
+- **Hide details.** Blacks out or blurs faces, number plates or ID numbers. The hidden part is removed from the saved image.
+- **Barcodes.** Reads a QR code, Data Matrix, EAN, UPC, Code 128 or Code 39 in the image and saves its value.
+- **Photo check.** Warns when an image looks blurry or dark.
+- **Your own look.** Change the button colors and labels, font, border and background in App Studio.
 - **Compression.** Makes a large image smaller to fit your limit, and says so if it can't.
 - **Metadata.** Saves details to separate case properties, to one JSON property, or to both.
 - **Place name.** Turns coordinates into the nearest city, such as `Chennai, India`. This happens inside the browser, so the location is not sent to a map service.
@@ -80,22 +84,41 @@ Choose `Alamaticz_Custom_CameraCapture`, then enter your ruleset name and versio
 
 ### Main settings
 
-| Setting                        | Default | Notes                                                              |
-| ------------------------------ | ------- | ------------------------------------------------------------------ |
-| Allow camera, Allow upload     | On      |                                                                    |
-| Preferred camera               | Rear    |                                                                    |
-| Maximum file size (KB)         | 2048    | The Pega limit is used if it is lower                              |
-| Compress images over the limit | On      | Keeps the long side at 1000 pixels or more, so text stays readable |
-| Allow crop, Allow text         | On      | Consider turning both off for identity documents                   |
-| Capture location               | **Off** | Personal data. Also controls the place name                        |
-| Attachment category            | `File`  |                                                                    |
+| Setting                                                    | Default | Notes                                                              |
+| ---------------------------------------------------------- | ------- | ------------------------------------------------------------------ |
+| Allow camera, Allow upload                                 | On      |                                                                    |
+| Preferred camera                                           | Rear    |                                                                    |
+| Maximum file size (KB)                                     | 2048    | The Pega limit is used if it is lower                              |
+| Compress images over the limit                             | On      | Keeps the long side at 1000 pixels or more, so text stays readable |
+| Allow switching cameras                                    | On      | The button shows only when the device has more than one camera     |
+| Warn about blurry or dark images                           | On      | Only a warning. The user can still save the image                  |
+| Read a barcode or QR code                                  | **Off** | Enter a property for the value under Metadata properties           |
+| Allow crop, rotate and flip, hiding details, drawing, text | On      | Consider turning them all off for identity documents               |
+| Capture location                                           | **Off** | Personal data. Also controls the place name                        |
+| Attachment category                                        | `File`  |                                                                    |
+
+### Appearance
+
+Enter colors as hex codes such as `#0B5FFF`. A blank or invalid value keeps the Pega theme.
+
+| Setting                                                  | What it changes                                                        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Main button color, Other buttons color                   | Button backgrounds. Black or white text is chosen to stay readable     |
+| Main button text color, Other buttons text color         | Only if you want a different text color. Check that it is easy to read |
+| Button shape, Button position                            | Square, rounded or pill; start, center, end or full width              |
+| Font, Other font name                                    | A listed font, or any font that your Pega page already loads           |
+| Text size, Text color inside the frame                   |                                                                        |
+| Border, width, color, Corner roundness, Background color | A frame around the field. The field label stays outside it             |
+
+Under **Button labels** you can replace the text of 14 buttons and labels, such as "Open camera" with "Scan the tag".
 
 ### Metadata
 
 | Value                                                               | Property type                      |
 | ------------------------------------------------------------------- | ---------------------------------- |
 | Source, file type, text on the image, location source, device model | Text                               |
-| Nearest place, attachment ID                                        | Text                               |
+| Nearest place, attachment ID, barcode value, barcode type           | Text                               |
+| Image quality: `Good`, `Blurry`, `Dark` or `Blurry and dark`        | Text                               |
 | Original size, saved size (KB), latitude, longitude                 | Decimal                            |
 | Width, height                                                       | Integer                            |
 | Edited                                                              | True/False                         |
@@ -107,6 +130,10 @@ Set up the **attachment ID** property if users may replace or remove an image. W
 ## Privacy and limits
 
 - **A photo can contain a hidden location.** An image that is not edited or compressed is saved exactly as it is, including any GPS data inside the file, **even when Capture location is off**. Edited and compressed images lose that data.
+- **Hiding details is only as good as the user.** Black out is the safest choice for numbers and text. Ask users to check that everything is covered before they save.
+- **A barcode is untrusted text.** Anyone can print one. Check the value in your case before you act on it. The field never turns it into a link.
+- **Barcode reading can miss a code** that is small, blurred or badly lit. It reads the image after editing, so a hidden or cropped code is not saved. If there are several codes, only one is saved.
+- **The photo check is a hint.** It can miss a poor photo, or warn about a good one.
 - **Metadata is not proof.** Anyone can change the data in a photo or the clock of a device.
 - **Location is often missing.** The user can refuse it, and many phones and apps remove it from photos.
 - **The place name is approximate.** It names the nearest city in a list of about 11,700, not a street or village. In a check against known towns, the country was right for 94.6% worldwide, wrong for 1.9% and blank for the rest.
@@ -116,13 +143,14 @@ Set up the **attachment ID** property if users may replace or remove an image. W
 
 ## What has been tested
 
-| Tested                                                             | Not tested yet                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------ |
-| Automated tests, code checks and a build with Pega's own builder   | Publishing to Pega and choosing it in App Studio |
-| Upload, crop, text, compression and metadata in a Chromium browser | Saving to a real case, and required-field checks |
-| Camera, with a simulated video stream                              | A physical camera, phones, Safari and Firefox    |
-| Automated accessibility scan, and a 320 pixel wide screen          | Screen readers                                   |
-| JPEG and PNG                                                       | HEIC and WebP files                              |
+| Tested                                                              | Not tested yet                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------ |
+| Automated tests, code checks and a build with Pega's own builder    | Publishing to Pega and choosing it in App Studio |
+| Upload, all editing, compression and metadata in a Chromium browser | Saving to a real case, and required-field checks |
+| Camera and camera switching, with simulated video streams           | A physical camera, phones, Safari and Firefox    |
+| Automated accessibility scan, and a 320 pixel wide screen           | Screen readers                                   |
+| JPEG and PNG                                                        | HEIC and WebP files                              |
+| Barcodes and the photo check, with generated test images            | Barcodes and photos from a real camera           |
 
 ## Support
 
@@ -134,6 +162,7 @@ This is a community project from Alamaticz. It is not a Pega product, and Pega d
 - **Pega packages** that `npm install` downloads keep Pega's own licences, which limit them to use with Pega software. A built component contains some of that code.
 - Based on the Camera Capture component of Pega's [Constellation UI Gallery](https://github.com/pegasystems/constellation-ui-gallery), contributed by Gurbinder Singh working with [Bits In Glass](https://www.bitsinglass.com).
 - Photo metadata is read with [exifr](https://github.com/MikeKovarik/exifr) (MIT).
+- Barcodes are read with [ZXing for JS](https://github.com/zxing-js/library) (Apache-2.0).
 - City names come from [GeoNames](https://www.geonames.org) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). We shortened the list.
 
 See [NOTICE](NOTICE) for details.

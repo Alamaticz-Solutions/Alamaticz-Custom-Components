@@ -3,9 +3,11 @@ import path from 'path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { composeStories } from '@storybook/react';
 import * as DemoStories from './demo.stories';
+import * as barcode from './barcode';
 import config from './config.json';
 import localizations from './localizations.json';
 import { AlamaticzCustomCameraCapture } from './index';
+import * as quality from './quality';
 import { METADATA_PROPERTIES, VALUE_PROPERTY, addExif, createMockPega, type MockOptions } from './mock';
 
 const { Default, IdentityDocument, UploadOnly, Saved, ReadOnly, Disabled, ValidationError } =
@@ -45,7 +47,8 @@ const chooseFile = (container: HTMLElement, file: File) => {
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const click = async (name: string | RegExp) => fireEvent.click(await button(name));
 
-const track = { stop: jest.fn() };
+const track = { stop: jest.fn(), getSettings: jest.fn((): MediaTrackSettings => ({ deviceId: 'cam-1' })) };
+const enumerateDevices = jest.fn();
 const getUserMedia = jest.fn();
 
 beforeEach(() => {
@@ -60,8 +63,10 @@ beforeEach(() => {
     Object.defineProperty(globalThis.crypto, 'randomUUID', { configurable: true, value: () => 'request-1' });
   }
   track.stop.mockClear();
-  getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [track] });
-  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+  track.getSettings.mockReset().mockReturnValue({ deviceId: 'cam-1' });
+  enumerateDevices.mockReset().mockResolvedValue([{ kind: 'videoinput', deviceId: 'cam-1' }]);
+  getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [track], getVideoTracks: () => [track] });
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia, enumerateDevices } });
   jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
 });
 
@@ -287,7 +292,131 @@ describe('editing', () => {
     chooseFile(container, makeFile(JPEG, 'a.jpg'));
     await button('Use this image');
     expect(screen.queryByRole('button', { name: 'Crop' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add text' })).toBeNull();
+    ['Add text', 'Rotate', 'Hide details', 'Draw'].forEach((name) => {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    });
+  });
+
+  it('rotates and flips, then undoes both in one step', async () => {
+    const { pega } = await openReview();
+    await click('Rotate');
+    expect(await button('Apply')).toBeDisabled();
+    await click('Rotate right');
+    await click('Flip');
+    await click('Apply');
+    expect(await screen.findByText('300 × 400')).toBeVisible();
+    await click('Undo');
+    expect(await screen.findByText('400 × 300')).toBeVisible();
+    await click('Use this image');
+    await waitFor(() => expect(pega.values['.ImageEdited']).toBe(false));
+  });
+
+  it('hides an area with the keyboard and can remove it again', async () => {
+    const { pega } = await openReview();
+    await click('Hide details');
+    await click('Add area');
+    const area = screen.getByRole('group', { name: 'Black out 1' });
+    const before = area.style.left;
+    fireEvent.keyDown(area, { key: 'ArrowRight' });
+    expect(area.style.left).not.toBe(before);
+    fireEvent.keyDown(area, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.change(screen.getByRole('slider', { name: 'End, down' }), { target: { value: '90' } });
+    await click('Apply');
+    await click('Hide details');
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Black out 1' }), { key: 'Delete' });
+    expect(screen.queryByRole('group', { name: 'Black out 1' })).toBeNull();
+    await click('Cancel');
+    await click('Use this image');
+    await waitFor(() => expect(pega.values['.ImageEdited']).toBe(true));
+  });
+
+  it('keeps hidden areas and drawings apart', async () => {
+    await openReview();
+    await click('Hide details');
+    await click('Add area');
+    await click('Apply');
+    await click('Draw');
+    expect(screen.queryByRole('group', { name: 'Black out 1' })).toBeNull();
+    await click('Add shape');
+    fireEvent.change(screen.getByLabelText('Shape'), { target: { value: 'circle' } });
+    expect(screen.getByRole('group', { name: 'Circle 1' })).toBeVisible();
+    await click('Apply');
+    await click('Hide details');
+    expect(screen.getByRole('group', { name: 'Black out 1' })).toBeVisible();
+  });
+});
+
+describe('photo checks', () => {
+  afterEach(() => {
+    jest.spyOn(quality, 'checkQuality').mockRestore();
+    jest.spyOn(barcode, 'readCode').mockRestore();
+  });
+
+  it('warns about a blurry image but still saves it', async () => {
+    jest.spyOn(quality, 'checkQuality').mockReturnValue({ blurry: true, dark: false });
+    const { pega, container } = renderField();
+    chooseFile(container, makeFile(JPEG, 'a.jpg'));
+    expect(await screen.findByText(/looks blurry/)).toBeVisible();
+    await click('Use this image');
+    await waitFor(() => expect(pega.values['.ImageQuality']).toBe('Blurry'));
+  });
+
+  it('does not check quality when the warning is off', async () => {
+    const check = jest.spyOn(quality, 'checkQuality');
+    const { pega, container } = renderField({ warnQuality: 'false' });
+    chooseFile(container, makeFile(JPEG, 'a.jpg'));
+    await click('Use this image');
+    await waitFor(() => expect(pega.values['.ImageMetadataJSON']).toBeTruthy());
+    expect(check).not.toHaveBeenCalled();
+    expect(pega.values['.ImageQuality']).toBe('');
+  });
+
+  it('shows and saves a barcode', async () => {
+    jest.spyOn(barcode, 'readCode').mockReturnValue({ value: '4006381333931', format: 'EAN-13' });
+    const { pega, container } = renderField({ readCodes: true });
+    chooseFile(container, makeFile(JPEG, 'a.jpg'));
+    expect(await screen.findByText('4006381333931 (EAN-13)')).toBeVisible();
+    await click('Use this image');
+    await waitFor(() => expect(pega.values['.ImageBarcode']).toBe('4006381333931'));
+    expect(pega.values['.ImageBarcodeType']).toBe('EAN-13');
+  });
+
+  it('never turns a scanned web address into a link', async () => {
+    jest.spyOn(barcode, 'readCode').mockReturnValue({ value: 'https://example.com/a', format: 'QR code' });
+    const { container } = renderField({ readCodes: true });
+    chooseFile(container, makeFile(JPEG, 'a.jpg'));
+    expect(await screen.findByText('https://example.com/a (QR code)')).toBeVisible();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('still allows saving when a check fails', async () => {
+    jest.spyOn(quality, 'checkQuality').mockImplementation(() => {
+      throw new Error('no pixels');
+    });
+    jest.spyOn(barcode, 'readCode').mockImplementation(() => {
+      throw new Error('no pixels');
+    });
+    const { pega, container } = renderField({ readCodes: true });
+    chooseFile(container, makeFile(JPEG, 'a.jpg'));
+    expect(await screen.findByText('None found')).toBeVisible();
+    await click('Use this image');
+    await waitFor(() => expect(pega.values[VALUE_PROPERTY]).toBeTruthy());
+  });
+});
+
+describe('look', () => {
+  it('uses custom button labels and ignores blank ones', async () => {
+    renderField({ openCameraLabel: 'Scan the tag', chooseImageLabel: '  ' });
+    expect(await button('Scan the tag')).toBeVisible();
+    expect(screen.getByText('Choose an image')).toBeVisible();
+  });
+
+  it('applies the button color', async () => {
+    renderField({ buttonColor: '#0F6B4F' });
+    expect(await button('Open camera')).toHaveStyle({
+      backgroundColor: 'rgb(15, 107, 79)',
+      color: 'rgb(255, 255, 255)',
+    });
   });
 });
 
@@ -361,6 +490,52 @@ describe('camera', () => {
   });
 });
 
+describe('switching cameras', () => {
+  const TWO_CAMERAS = [
+    { kind: 'audioinput', deviceId: 'mic' },
+    { kind: 'videoinput', deviceId: 'cam-1' },
+    { kind: 'videoinput', deviceId: 'cam-2' },
+  ];
+
+  it('offers it only with more than one camera, and only when allowed', async () => {
+    const { unmount } = renderField();
+    await click('Open camera');
+    await button('Take photo');
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: 'Switch camera' })).toBeNull();
+    unmount();
+    enumerateDevices.mockResolvedValue(TWO_CAMERAS);
+    renderField({ allowCameraSwitch: false });
+    await click('Open camera');
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: 'Switch camera' })).toBeNull();
+  });
+
+  it('turns a phone from the rear camera to the front one', async () => {
+    enumerateDevices.mockResolvedValue(TWO_CAMERAS);
+    track.getSettings.mockReturnValue({ deviceId: 'cam-1', facingMode: 'environment' });
+    renderField();
+    await click('Open camera');
+    await click('Switch camera');
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2));
+    expect(getUserMedia.mock.calls[1][0].video.facingMode).toEqual({ ideal: 'user' });
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it('returns to the first camera when the next one fails', async () => {
+    enumerateDevices.mockResolvedValue(TWO_CAMERAS);
+    renderField();
+    await click('Open camera');
+    const switchButton = await button('Switch camera');
+    getUserMedia.mockRejectedValueOnce(new Error('in use'));
+    fireEvent.click(switchButton);
+    expect(await screen.findByText('The other camera is not available.')).toBeVisible();
+    expect(getUserMedia.mock.calls[1][0].video.deviceId).toEqual({ exact: 'cam-2' });
+    expect(getUserMedia.mock.calls[2][0].video.deviceId).toEqual({ exact: 'cam-1' });
+    expect(await button('Take photo')).toBeVisible();
+  });
+});
+
 describe('configuration', () => {
   const read = (name: string) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 
@@ -371,7 +546,7 @@ describe('configuration', () => {
   });
 
   it('uses every setting', () => {
-    const source = read('index.tsx') + read('attachments.ts');
+    const source = read('index.tsx') + read('attachments.ts') + read('appearance.ts');
     const collect = (items: any[]): string[] =>
       items.flatMap((item) => {
         if (item.properties) return collect(item.properties);

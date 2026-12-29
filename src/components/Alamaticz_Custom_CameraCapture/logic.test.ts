@@ -1,6 +1,24 @@
+import QRCodeWriter from '@zxing/library/cjs/core/qrcode/QRCodeWriter';
+import BarcodeFormat from '@zxing/library/cjs/core/BarcodeFormat';
+import { getContrast, getLook, toHex } from './appearance';
 import { toPropertyPath, writeMetadata } from './attachments';
+import { readCode } from './barcode';
 import { ImageTooLargeError, MIN_LONG_SIDE, compressCanvas, getLimitBytes, prepareImage } from './compress';
-import { MIN_CROP, NO_EDITS, clampRect, renderImage, resizeRect, wrapText } from './edit';
+import {
+  MIN_CROP,
+  NO_EDITS,
+  clampRect,
+  fromCropView,
+  hasEdits,
+  moveMark,
+  renderImage,
+  resizeRect,
+  toCropView,
+  turnEdits,
+  wrapText,
+  type Edits,
+  type Mark,
+} from './edit';
 import {
   buildFileName,
   buildMetadata,
@@ -13,6 +31,8 @@ import {
 } from './metadata';
 import { METADATA_PROPERTIES, addExif } from './mock';
 import { findPlace } from './places';
+import type { GrayImage } from './pixels';
+import { measureBrightness, measureSharpness } from './quality';
 
 const BLANK_JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 const bytes = (...parts: (number | string)[]) =>
@@ -31,6 +51,8 @@ const metadataInput = async (jpeg: Uint8Array<ArrayBuffer>, change: Partial<Meta
     height: 30,
     edited: false,
     overlayText: null,
+    code: null,
+    quality: null,
     attachmentId: 'LINK-1',
     includeLocation: true,
     ...change,
@@ -266,12 +288,154 @@ describe('editing', () => {
 
   it('sizes the result from the crop', () => {
     const crop = { x: 0.25, y: 0, width: 0.5, height: 1 };
-    const canvas = renderImage(makeCanvas(400, 200), { crop, text: null });
+    const canvas = renderImage(makeCanvas(400, 200), { ...NO_EDITS, crop });
     expect([canvas.width, canvas.height]).toEqual([200, 200]);
   });
 
   it('limits very large images', () => {
     const canvas = renderImage(makeCanvas(12000, 9000), NO_EDITS);
     expect(canvas.width * canvas.height).toBeLessThan(16_100_000);
+  });
+});
+
+describe('turning', () => {
+  const edits: Edits = {
+    rotate: 0,
+    flip: false,
+    crop: { x: 0.1, y: 0.2, width: 0.3, height: 0.4 },
+    marks: [{ kind: 'arrow', color: 'red', start: { x: 0.1, y: 0.2 }, end: { x: 0.4, y: 0.6 } }],
+    text: { value: 'A', x: 0.2, y: 0.9, size: 'small', tone: 'light' },
+  };
+  /** Rounds away tiny calculation differences */
+  const round = (value: Edits) =>
+    JSON.parse(JSON.stringify(value), (_key, item) => (typeof item === 'number' ? Math.round(item * 1e6) / 1e6 : item));
+
+  it('returns to the start after four turns, two flips, or a turn back', () => {
+    expect(round((['right', 'right', 'right', 'right'] as const).reduce(turnEdits, edits))).toEqual(round(edits));
+    expect(round((['flip', 'flip'] as const).reduce(turnEdits, edits))).toEqual(round(edits));
+    expect(round((['flip', 'right', 'left', 'flip'] as const).reduce(turnEdits, edits))).toEqual(round(edits));
+    // Mirroring reverses the direction of a turn
+    expect(round((['right', 'flip', 'right', 'flip'] as const).reduce(turnEdits, edits))).toEqual(round(edits));
+  });
+
+  it('moves the crop and marks with the image', () => {
+    const turned = turnEdits(edits, 'right');
+    expect(turned.crop?.x).toBeCloseTo(0.4);
+    expect(turned.crop?.y).toBeCloseTo(0.1);
+    expect(turned.crop?.width).toBeCloseTo(0.4);
+    expect(turned.marks[0].start).toEqual({ x: 0.8, y: 0.1 });
+  });
+
+  it('swaps width and height, and counts as an edit', () => {
+    const turned = turnEdits(NO_EDITS, 'left');
+    const canvas = renderImage(makeCanvas(400, 200), turned);
+    expect([canvas.width, canvas.height]).toEqual([200, 400]);
+    expect(hasEdits(turned)).toBe(true);
+    expect(hasEdits(turnEdits(turned, 'right'))).toBe(false);
+  });
+});
+
+describe('marks', () => {
+  const mark: Mark = { kind: 'black', color: 'red', start: { x: 0.6, y: 0.6 }, end: { x: 0.2, y: 0.3 } };
+
+  it('stops at the edges without changing size', () => {
+    const moved = moveMark(mark, 5, -5);
+    expect(moved.start.x).toBeCloseTo(1);
+    expect(moved.end.x).toBeCloseTo(0.6);
+    expect(moved.end.y).toBeCloseTo(0);
+    expect(moved.start.y).toBeCloseTo(0.3);
+  });
+
+  it('keeps its place when converted to the crop and back', () => {
+    const crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.5 };
+    const back = fromCropView(toCropView(mark, crop), crop);
+    expect(back.start.x).toBeCloseTo(0.6);
+    expect(back.end.y).toBeCloseTo(0.3);
+  });
+
+  it('covers whole pixels, so no edge of the original shows', () => {
+    const canvas = renderImage(makeCanvas(101, 101), {
+      ...NO_EDITS,
+      marks: [{ ...mark, start: { x: 0.105, y: 0.105 }, end: { x: 0.505, y: 0.505 } }],
+    });
+    const { fillRect } = canvas.getContext('2d') as unknown as { fillRect: jest.Mock };
+    expect(fillRect).toHaveBeenCalledWith(10, 10, 42, 42);
+  });
+});
+
+describe('photo checks', () => {
+  const makeGray = (value: (x: number, y: number) => number, width = 160, height = 160): GrayImage => ({
+    data: Uint8ClampedArray.from({ length: width * height }, (_item, at) => value(at % width, Math.floor(at / width))),
+    width,
+    height,
+  });
+
+  /** Makes the canvas return these pixels, because jsdom can't draw */
+  const mockPixels = ({ data }: GrayImage) =>
+    jest
+      .spyOn(CanvasRenderingContext2D.prototype, 'getImageData')
+      .mockImplementation(
+        () => ({ data: Uint8ClampedArray.from([...data].flatMap((value) => [value, value, value, 255])) }) as ImageData,
+      );
+
+  it('scores sharp edges above soft ones', () => {
+    const sharp = measureSharpness(makeGray((x) => (Math.floor(x / 5) % 2 ? 220 : 40))) ?? 0;
+    const soft = measureSharpness(makeGray((x) => 130 + 90 * Math.sin(x / 5))) ?? 1;
+    expect(sharp).toBeGreaterThan(0.2);
+    expect(soft).toBeLessThan(0.01);
+  });
+
+  it('does not judge the focus of a plain image', () => {
+    expect(measureSharpness(makeGray(() => 200))).toBeNull();
+    expect(measureBrightness(makeGray(() => 20))).toBe(20);
+  });
+
+  it('reads a QR code and ignores a plain image', () => {
+    const matrix = new QRCodeWriter().encode('ASSET-00042', BarcodeFormat.QR_CODE, 200, 200, new Map());
+    const pixels = mockPixels(makeGray((x, y) => (matrix.get(x, y) ? 0 : 255), 200, 200));
+    expect(readCode(makeCanvas(200, 200))).toEqual({ value: 'ASSET-00042', format: 'QR code' });
+    pixels.mockRestore();
+    mockPixels(makeGray(() => 255, 200, 200));
+    expect(readCode(makeCanvas(200, 200))).toBeNull();
+  });
+});
+
+describe('appearance', () => {
+  it('accepts only hex codes', () => {
+    expect(toHex(' #0B5FFF ')).toBe('#0b5fff');
+    expect(toHex('abc')).toBe('#aabbcc');
+    ['red', '#12', '#000; } body { display: none', 'url(//example.com)', '', undefined].forEach((value) => {
+      expect(toHex(value)).toBeNull();
+    });
+  });
+
+  it('keeps the Pega theme when nothing is set', () => {
+    expect(getLook({ buttonColor: 'nonsense', customFont: 'x"; color: red' })).toEqual({
+      main: null,
+      other: null,
+      buttonRadius: null,
+      buttonLayout: 'start',
+      font: null,
+      fontSize: null,
+      textColor: null,
+      border: null,
+      radius: 8,
+      background: null,
+    });
+  });
+
+  it('picks readable text, also while hovering', () => {
+    ['#ffd400', '#0b5fff', '#777777', '#000000', '#ffffff'].forEach((buttonColor) => {
+      const { main } = getLook({ buttonColor });
+      expect(getContrast(main?.background as string, main?.text as string)).toBeGreaterThan(4.5);
+      expect(getContrast(main?.hover as string, main?.text as string)).toBeGreaterThan(4.5);
+    });
+    expect(getLook({ backgroundColor: '#102030' }).textColor).toBe('#ffffff');
+  });
+
+  it('limits sizes', () => {
+    const look = getLook({ borderStyle: 'solid', borderWidth: '900', cornerRadius: -4 });
+    expect(look.border?.width).toBe(20);
+    expect(look.radius).toBe(8);
   });
 });
