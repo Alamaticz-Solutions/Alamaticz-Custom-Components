@@ -72,6 +72,7 @@ const meta = {
     maxFileSizeKB: 2048,
     allowCameraSwitch: true,
     compressImages: true,
+    askBeforeCompress: true,
     warnQuality: true,
     readCodes: false,
     allowCrop: true,
@@ -110,6 +111,8 @@ export const Default: Story = {};
 export const WithLocation: Story = { args: { captureLocation: true } };
 
 export const SmallLimit: Story = { args: { maxFileSizeKB: 200 } };
+
+export const Limit100MB: Story = { args: { maxFileSizeKB: 102400 } };
 
 export const UploadOnly: Story = { args: { allowCamera: false } };
 

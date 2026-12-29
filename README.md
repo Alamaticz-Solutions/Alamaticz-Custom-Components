@@ -2,7 +2,7 @@
 
 A form field for Pega Constellation. The user takes a photo or uploads an image, edits it, and saves it to the case as an attachment. The field also saves the image details, such as the date, location and nearest city.
 
-> **Preview, version 0.10.0.** The component has been tested in a browser with a simulated Pega. **It has not been tested inside a real Pega system yet.** Try it in a development environment first, and please [report what you find](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/issues).
+> **Preview, version 0.11.0.** The component has been tested in a browser with a simulated Pega. **It has not been tested inside a real Pega system yet.** Try it in a development environment first, and please [report what you find](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/issues).
 
 ![An image ready to save, with its type, size, date, location and nearest place](docs/images/review.png)
 
@@ -26,7 +26,7 @@ Pega '26 is not supported yet.
 - **Barcodes.** Reads a QR code, Data Matrix, EAN, UPC, Code 128 or Code 39 in the image and saves its value.
 - **Photo check.** Warns when an image looks blurry or dark.
 - **Your own look.** Change the button colors and labels, font, border and background in App Studio.
-- **Compression.** Makes a large image smaller to fit your limit, and says so if it can't.
+- **Compression.** When an image is over your limit, offers to compress it to fit, and says so if it can't.
 - **Metadata.** Saves details to separate case properties, to one JSON property, or to both.
 - **Place name.** Turns coordinates into the nearest city, such as `Chennai, India`. This happens inside the browser, so the location is not sent to a map service.
 - **Accessible.** Labels, keyboard control and status messages for screen readers.
@@ -88,10 +88,11 @@ Choose `Alamaticz_Custom_CameraCapture`, then enter your ruleset name and versio
 | ---------------------------------------------------------- | ------- | ------------------------------------------------------------------ |
 | Allow camera, Allow upload                                 | On      |                                                                    |
 | Preferred camera                                           | Rear    |                                                                    |
-| Maximum file size (KB)                                     | 2048    | The Pega limit is used if it is lower                              |
+| Maximum file size (KB)                                     | 2048    | For 100 MB, enter 102400. The Pega limit is used if it is lower    |
 | Compress images over the limit                             | On      | Keeps the long side at 1000 pixels or more, so text stays readable |
 | Allow switching cameras                                    | On      | The button shows only when the device has more than one camera     |
 | Warn about blurry or dark images                           | On      | Only a warning. The user can still save the image                  |
+| Ask before compressing                                     | On      | Off compresses without asking                                      |
 | Read a barcode or QR code                                  | **Off** | Enter a property for the value under Metadata properties           |
 | Allow crop, rotate and flip, hiding details, drawing, text | On      | Consider turning them all off for identity documents               |
 | Capture location                                           | **Off** | Personal data. Also controls the place name                        |
@@ -136,6 +137,7 @@ Set up the **attachment ID** property if users may replace or remove an image. W
 - **The photo check is a hint.** It can miss a poor photo, or warn about a good one.
 - **Metadata is not proof.** Anyone can change the data in a photo or the clock of a device.
 - **Location is often missing.** The user can refuse it, and many phones and apps remove it from photos.
+- **Very large photos need memory.** In a test on a computer, a 200 MB photo took about 6 seconds to open and 12 to compress. A phone may not manage it. Pega's own attachment limit must also allow the size you set.
 - **The place name is approximate.** It names the nearest city in a list of about 11,700, not a street or village. In a check against known towns, the country was right for 94.6% worldwide, wrong for 1.9% and blank for the rest.
 - **Date taken** assumes the user's own time zone when the photo doesn't record one. The JSON keeps the original time.
 - An image is attached as soon as the user selects **Use this image**. If they then leave without submitting, it stays on the case.

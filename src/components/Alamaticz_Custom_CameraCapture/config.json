@@ -3,7 +3,7 @@
     "label": "Camera capture",
     "description": "Take or upload an image, edit it, read its metadata and attach it to the case",
     "organization": "Alamaticz",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "library": "Custom",
     "allowedApplications": [],
     "componentKey": "Alamaticz_Custom_CameraCapture",
@@ -74,6 +74,11 @@
                 {
                     "name": "compressImages",
                     "label": "Compress images over the limit",
+                    "format": "BOOLEAN"
+                },
+                {
+                    "name": "askBeforeCompress",
+                    "label": "Ask before compressing",
                     "format": "BOOLEAN"
                 },
                 {
@@ -554,7 +559,7 @@
         },
         {
             "format": "LABEL",
-            "label": "Alamaticz_Custom 0.10.0, Tue Dec 29 2026",
+            "label": "Alamaticz_Custom 0.11.0, Tue Dec 29 2026",
             "name": "PegaAboutData",
             "variant": "primary"
         }
@@ -566,6 +571,7 @@
         "preferredCamera": "environment",
         "maxFileSizeKB": 2048,
         "compressImages": true,
+        "askBeforeCompress": true,
         "allowCrop": true,
         "allowText": true,
         "maxTextLength": 100,
@@ -586,7 +592,7 @@
         "cornerRadius": 8,
         "detailFVLItem": true
     },
-    "buildDate": "2026-12-29T07:45:43.979Z",
+    "buildDate": "2026-12-29T09:33:17.527Z",
     "infinityVersion": "",
     "packageCosmosVersion": "8.34.5-1"
 }
