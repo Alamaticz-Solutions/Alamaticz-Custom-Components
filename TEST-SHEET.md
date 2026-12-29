@@ -1,4 +1,4 @@
-# Camera Capture 0.9.0: test sheet
+# Camera Capture 0.10.0: test sheet
 
 **Tester:** ____________  **Date:** ____________
 
@@ -22,6 +22,11 @@ Download your version with the steps in its README, start the demo with `npm run
 | A1 | Select **Open camera**, allow it, then **Take photo** | A clear photo. The camera light goes off. | |
 | A2 | Open the camera, but **block** it in the browser | A message says you can choose an image instead | |
 | A3 | Crop, add text, then **Use this image** | Values appear under "Simulated case data" | |
+| A4 | **Rotate** a photo, then **Draw** an arrow on it | The arrow stays on the same spot if you rotate again | |
+| A5 | **Hide details:** black out a face or number, then use the image | The hidden part can't be seen in the saved image | |
+| A6 | Take a photo while moving the camera quickly | A message says the image looks blurry | |
+| A7 | Choose the **Read Barcode** story and photograph a product barcode | The number matches the one printed on the product | |
+| A8 | Choose the **Custom Look** story and change colors and labels under Controls | The field changes. Text stays easy to read. | |
 
 ## B. Set up and publish in Pega
 
@@ -32,6 +37,8 @@ Follow "Install it in Pega" in the [README for your version](https://github.com/
 | B1 | Run `npm run authenticate` | "Authenticated successfully" | |
 | B2 | Run `npm run publish` | "Success" | |
 | B3 | In App Studio, open a Text field on a form and look at **Display as** | **Camera capture** is listed | |
+| B4 | Under **Appearance**, set **Main button color** to `#0F6B4F` and **Border** to Solid | The form shows a green button and a border | |
+| B5 | Under **Button labels**, change **Open camera** | The form shows your text | |
 
 **Set up the form for the tests below**
 - Use a step **after** the case is created.
@@ -44,9 +51,11 @@ Follow "Install it in Pega" in the [README for your version](https://github.com/
 | `ImagePlace` | Text | Nearest place |
 | `ImageEdited` | True/False | Edited |
 | `ImageAttachmentID` | Text | Attachment ID |
+| `ImageBarcode` | Text | Barcode value |
+| `ImageQuality` | Text | Image quality |
 | `ImageMetadataJSON` | Text | All metadata as JSON |
 
-- Turn on **Capture location** and **Required**. Leave the other settings as they are.
+- Turn on **Capture location**, **Read a barcode or QR code** and **Required**. Leave the other settings as they are.
 
 ## C. Saving to a case (most important)
 
@@ -54,7 +63,7 @@ Follow "Install it in Pega" in the [README for your version](https://github.com/
 | --- | --- | --- | --- |
 | C1 | Submit without an image | Blocked, with a message | |
 | C2 | Upload a photo, select **Use this image**, then submit | The image opens from the case attachments | |
-| C3 | Look at the properties on the case | All six have the right values | |
+| C3 | Look at the properties on the case | All eight have the right values. `ImageBarcode` is empty if the photo has no barcode. | |
 | C4 | Hide `ImageWidth` on the view and repeat C2 | `ImageWidth` still saves | |
 | C5 | Go back to the step | The saved file name shows, with **Replace** and **Remove** | |
 | C6 | **Replace** the image, then submit | Only the new attachment is on the case | |
@@ -77,7 +86,10 @@ Test on the same Pega form. Add a column if you test the Pega mobile app too.
 | D5 | Upload a normal photo from the gallery | It saves. If it is over 2 MB, it is made smaller. | | |
 | D6 | Look at the date and place for D5 | Correct, or "Not available". Write down which. | | |
 | D7 | Crop and move the text with your finger | Smooth, and the page doesn't scroll | | |
-| D8 | iPhone only: upload an original HEIC photo | It saves, or a message asks for JPEG or PNG | n/a | |
+| D8 | Select **Switch camera** twice | It changes to the front camera and back | | |
+| D9 | Photograph a QR code and a product barcode | Both values are right. Write down the distance if one is missed. | | |
+| D10 | Hide a detail and draw a circle with your finger | Smooth, and the page doesn't scroll | | |
+| D11 | iPhone only: upload an original HEIC photo | It saves, or a message asks for JPEG or PNG | n/a | |
 
 ## E. If you have time
 
@@ -85,7 +97,7 @@ Test on the same Pega form. Add a column if you test the Pega mobile app too.
 | --- | --- | --- | --- |
 | E1 | Upload a PDF renamed to `.jpg` | A message says it isn't a supported image | |
 | E2 | Turn off the network, then select **Use this image** | A clear message. It works again once you reconnect. | |
-| E3 | Use only the keyboard to upload, crop, add text and save | Everything can be reached | |
+| E3 | Use only the keyboard to upload, crop, rotate, hide, draw, add text and save | Everything can be reached | |
 | E4 | Try it with a screen reader | Buttons, progress and errors are read out | |
 | E5 | Try it in Safari and Firefox on a computer | Same as in Chrome or Edge | |
 
