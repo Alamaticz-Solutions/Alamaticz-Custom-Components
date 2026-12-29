@@ -1,4 +1,4 @@
-# Camera Capture 0.10.0: test sheet
+# Camera Capture 0.11.0: test sheet
 
 **Tester:** ____________  **Date:** ____________
 
@@ -27,6 +27,8 @@ Download your version with the steps in its README, start the demo with `npm run
 | A6 | Take a photo while moving the camera quickly | A message says the image looks blurry | |
 | A7 | Choose the **Read Barcode** story and photograph a product barcode | The number matches the one printed on the product | |
 | A8 | Choose the **Custom Look** story and change colors and labels under Controls | The field changes. Text stays easy to read. | |
+| A9 | Choose the **Small Limit** story and upload a photo over 200 KB | It shows the photo's size and the limit. **Use this image** is off until you compress. | |
+| A10 | Select **Compress to 200 KB** | The new size is 200 KB or less, and the photo still looks right | |
 
 ## B. Set up and publish in Pega
 
@@ -71,6 +73,7 @@ Follow "Install it in Pega" in the [README for your version](https://github.com/
 | C8 | Select **Use this image**, then leave without submitting | Write down what happens. The attachment is expected to stay on the case. | |
 | C9 | Open the case in a read-only view | Only the file name shows, with no camera or upload | |
 | C10 | Repeat C2 as a **normal user**, not a developer | Same result as C2 | |
+| C11 | Ask your administrator for Pega's attachment limit. Set **Maximum file size (KB)** higher than that, and upload a photo over Pega's limit. | The question names Pega's limit, not yours. After compressing, the photo saves. | |
 
 ## D. Phones
 
@@ -83,7 +86,7 @@ Test on the same Pega form. Add a column if you test the Pega mobile app too.
 | D2 | Take a photo held upright, then sideways | Both are the right way up | | |
 | D3 | Allow location | **Nearest place** names a nearby city | | |
 | D4 | Refuse location | The photo still saves, with no place | | |
-| D5 | Upload a normal photo from the gallery | It saves. If it is over 2 MB, it is made smaller. | | |
+| D5 | Upload a normal photo from the gallery | It saves. If it is over 2 MB, you are asked to compress it first. | | |
 | D6 | Look at the date and place for D5 | Correct, or "Not available". Write down which. | | |
 | D7 | Crop and move the text with your finger | Smooth, and the page doesn't scroll | | |
 | D8 | Select **Switch camera** twice | It changes to the front camera and back | | |

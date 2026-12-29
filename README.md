@@ -4,8 +4,9 @@ Custom components for Pega Constellation, made by Alamaticz.
 
 ## Camera Capture
 
-A form field that takes a photo or uploads an image, and saves it to a Pega case. The field compresses large images and saves details such as the date, location and nearest city.
+A form field that takes a photo or uploads an image, and saves it to a Pega case. The field saves details such as the date, location and nearest city.
 
+- **Compress:** when an image is over your size limit, the user is asked to compress it to fit
 - **Edit:** crop, rotate, flip, add text, and draw arrows, boxes and circles
 - **Hide details:** black out or blur faces, number plates or ID numbers
 - **Read barcodes and QR codes** and save the value to the case
@@ -22,7 +23,7 @@ A form field that takes a photo or uploads an image, and saves it to a Pega case
 | 24.2 | [release/24.2](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/tree/release/24.2#readme) |
 | 24.1 | [release/24.1](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/tree/release/24.1#readme) |
 
-> **Preview, version 0.10.0.** Tested in a browser with a simulated Pega. **Not tested with a real camera, on a phone or inside a real Pega system yet.** Try it in a development environment first. See [what changed](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/releases).
+> **Preview, version 0.11.0.** Tested in a browser with a simulated Pega. **Not tested with a real camera, on a phone or inside a real Pega system yet.** Try it in a development environment first. See [what changed](https://github.com/Alamaticz-Solutions/Alamaticz-Custom-Components/releases).
 
 ## Help us test
 
