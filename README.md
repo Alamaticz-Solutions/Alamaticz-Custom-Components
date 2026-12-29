@@ -13,7 +13,11 @@ A form field that takes a photo or uploads an image, and saves it to a Pega case
 - **Warn** about blurry or dark photos
 - **Match your look:** change button colors and labels, font, border and background in App Studio
 
-![An image ready to save, with its type, size, date, location and nearest place](https://raw.githubusercontent.com/Alamaticz-Solutions/Alamaticz-Custom-Components/release/25.1/docs/images/review.png)
+![An image ready to save, with its type, size, date, location, nearest place and barcode](https://raw.githubusercontent.com/Alamaticz-Solutions/Alamaticz-Custom-Components/release/25.1/docs/images/review.png)
+
+When an image is over your size limit, the field asks before compressing it:
+
+![A question to compress an image that is over the size limit](https://raw.githubusercontent.com/Alamaticz-Solutions/Alamaticz-Custom-Components/release/25.1/docs/images/compress.png)
 
 **The code is in a separate branch for each Pega version.** Choose yours:
 
