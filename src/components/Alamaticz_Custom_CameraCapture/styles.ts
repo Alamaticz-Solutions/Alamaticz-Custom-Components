@@ -1,7 +1,104 @@
 import { defaultThemeProp, type themeDefinition } from '@pega/cosmos-react-core';
 import styled, { css } from 'styled-components';
+import type { ButtonLook, Look } from './appearance';
 
-const StyledCameraCapture = styled.div(({ theme }: { theme: typeof themeDefinition }) => {
+/** Pega's own button styles stay in place for every value that is not set */
+const getButtonStyles = (selector: string, look: ButtonLook | null) =>
+  look &&
+  css`
+    && ${selector} {
+      ${look.background && `background-color: ${look.background}; border-color: ${look.background};`}
+      ${look.text && `color: ${look.text};`}
+    }
+
+    && ${selector}:hover, && ${selector}:active {
+      ${look.hover && `background-color: ${look.hover}; border-color: ${look.hover};`}
+      ${look.text && `color: ${look.text};`}
+    }
+  `;
+
+const LAYOUTS = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch' };
+
+type Palette = (typeof themeDefinition)['base']['palette'];
+
+const getLookStyles = (look: Look, { 'border-line': line, 'foreground-color': text }: Palette) => css`
+  ${
+    look.font &&
+    css`
+      && * {
+        font-family: ${look.font};
+      }
+    `
+  }
+
+  ${
+    look.fontSize &&
+    css`
+      && legend,
+      && .frame * {
+        font-size: ${look.fontSize};
+      }
+    `
+  }
+
+  ${
+    look.textColor &&
+    css`
+      && .frame,
+      && .frame :is(p, span, label, dt, dd, div):not(button *) {
+        color: ${look.textColor};
+      }
+
+      /* The file box keeps its own background, so it also keeps the theme's text color */
+      && .frame div:has(> input[type='file']),
+      && .frame div:has(> input[type='file']) :is(span, label, div):not(button *) {
+        color: ${text};
+      }
+    `
+  }
+
+  ${
+    (look.border || look.background) &&
+    css`
+      .frame {
+        box-sizing: border-box;
+        padding: 1rem;
+        border-radius: ${look.radius}px;
+        background-color: ${look.background ?? 'transparent'};
+        border: ${look.border ? `${look.border.width}px ${look.border.style} ${look.border.color ?? line}` : '0'};
+      }
+    `
+  }
+
+  ${
+    look.buttonRadius &&
+    css`
+      && .buttons button {
+        border-radius: ${look.buttonRadius};
+      }
+    `
+  }
+
+  && .buttons {
+    justify-content: ${LAYOUTS[look.buttonLayout]};
+  }
+
+  ${
+    look.buttonLayout === 'stretch' &&
+    css`
+      && .buttons button {
+        flex: 1 1 10rem;
+      }
+    `
+  }
+
+  ${getButtonStyles('.buttons button[data-look="main"]', look.main)}
+  ${getButtonStyles('.buttons button:not([data-look="main"])', look.other)}
+`;
+
+type StyledProps = { theme: typeof themeDefinition; $look: Look };
+
+const StyledCameraCapture = styled.div(({ theme, $look }: StyledProps) => {
   const accent = theme.base.palette['brand-primary'];
   const line = theme.base.palette['border-line'];
 
@@ -17,6 +114,11 @@ const StyledCameraCapture = styled.div(({ theme }: { theme: typeof themeDefiniti
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
+    }
+
+    /* The gap replaces the button's own margin, which would indent wrapped buttons */
+    && .buttons button {
+      margin-inline-start: 0;
     }
 
     .camera-video {
@@ -51,7 +153,8 @@ const StyledCameraCapture = styled.div(({ theme }: { theme: typeof themeDefiniti
       border: 0;
     }
 
-    .text-stage {
+    .text-stage,
+    .mark-stage {
       cursor: crosshair;
       touch-action: none;
     }
@@ -62,8 +165,64 @@ const StyledCameraCapture = styled.div(({ theme }: { theme: typeof themeDefiniti
       outline-offset: 0.125rem;
     }
 
-    .stage:has(.crop-box) {
+    .stage:has(.crop-box),
+    .mark-stage {
       overflow: hidden;
+    }
+
+    .mark-stage:focus {
+      outline: none;
+    }
+
+    .mark {
+      position: absolute;
+      box-sizing: border-box;
+      cursor: move;
+    }
+
+    /* Makes a thin arrow or small area easier to pick up */
+    .mark::before {
+      content: '';
+      position: absolute;
+      inset: -0.75rem;
+    }
+
+    .mark-selected {
+      outline: 0.125rem dashed #ffffff;
+      box-shadow: 0 0 0 0.1875rem #000000;
+    }
+
+    .mark:focus-visible {
+      outline: 0.1875rem solid ${accent};
+      outline-offset: 0.125rem;
+    }
+
+    .handle {
+      position: absolute;
+      box-sizing: border-box;
+      width: 1.75rem;
+      height: 1.75rem;
+      border: 0.5rem solid transparent;
+      border-radius: 50%;
+      background: #ffffff content-box;
+      filter: drop-shadow(0 0 0.125rem #000000);
+      cursor: crosshair;
+    }
+
+    .notice {
+      padding: 0.5rem 0.75rem;
+      border-inline-start: 0.25rem solid #b35c00;
+      background: #fff4e5;
+    }
+
+    && .frame .notice,
+    && .frame .notice * {
+      color: #1f1f1f;
+    }
+
+    /* A long code from a QR code must not widen the form */
+    dd {
+      overflow-wrap: anywhere;
     }
 
     .crop-box {
@@ -128,6 +287,8 @@ const StyledCameraCapture = styled.div(({ theme }: { theme: typeof themeDefiniti
       min-height: 1.5rem;
       accent-color: ${accent};
     }
+
+    ${getLookStyles($look, theme.base.palette)}
   `;
 });
 

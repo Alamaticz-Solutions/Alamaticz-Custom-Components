@@ -16,6 +16,11 @@ was changed.
 The built component includes exifr (https://github.com/MikeKovarik/exifr),
 Copyright (c) 2020 Mike Kovařík, Mutiny.cz, licensed under the MIT License.
 
+The built component includes parts of ZXing for JS (https://github.com/zxing-js/library),
+licensed under the Apache License, Version 2.0, and ts-custom-error
+(https://github.com/adriengibrat/ts-custom-error), Copyright (c) 2019 Adrien Gibrat,
+licensed under the MIT License.
+
 The built component includes city names and coordinates from GeoNames
 (https://www.geonames.org), licensed under the Creative Commons Attribution 4.0
 License (https://creativecommons.org/licenses/by/4.0/). Alamaticz shortened the list.

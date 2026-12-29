@@ -17,6 +17,9 @@ export type PropertyNames = {
   placeProperty?: string;
   locationSourceProperty?: string;
   deviceModelProperty?: string;
+  codeProperty?: string;
+  codeFormatProperty?: string;
+  qualityProperty?: string;
   attachmentIdProperty?: string;
   jsonProperty?: string;
 };
@@ -152,6 +155,9 @@ export const writeMetadata = (actions: any, names: PropertyNames, metadata: Imag
     [names.placeProperty, metadata?.location.place],
     [names.locationSourceProperty, metadata?.location.source],
     [names.deviceModelProperty, metadata?.device.model],
+    [names.codeProperty, metadata?.code.value],
+    [names.codeFormatProperty, metadata?.code.format],
+    [names.qualityProperty, metadata?.quality],
     [names.attachmentIdProperty, metadata?.attachmentId],
     [names.jsonProperty, metadata ? JSON.stringify(metadata) : ''],
   ];

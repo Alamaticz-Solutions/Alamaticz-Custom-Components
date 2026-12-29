@@ -1,5 +1,7 @@
 import exifr from 'exifr/dist/lite.umd.js';
+import type { ScannedCode } from './barcode';
 import { findPlace } from './places';
+import type { Quality } from './quality';
 
 export type ImageType = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/heic';
 export type ImageSource = 'Camera' | 'Upload';
@@ -21,7 +23,7 @@ export type ExifInfo = {
 
 /** The layout of the JSON property. Missing values are null, so the layout never changes. */
 export type ImageMetadata = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   source: ImageSource;
   fileName: string;
   fileType: string;
@@ -42,6 +44,10 @@ export type ImageMetadata = {
   };
   device: { make: string | null; model: string | null };
   camera: { orientation: number | null; iso: number | null; exposureTime: number | null };
+  /** The first QR code or barcode in the saved image */
+  code: { value: string | null; format: string | null };
+  /** Good, Blurry, Dark, or Blurry and dark. Null when the check is off. */
+  quality: string | null;
   attachmentId: string | null;
 };
 
@@ -164,9 +170,17 @@ export type MetadataInput = {
   height: number;
   edited: boolean;
   overlayText: string | null;
+  code: ScannedCode | null;
+  quality: Quality | null;
   attachmentId: string | null;
   /** When false, location is left out for uploads as well as camera photos. */
   includeLocation: boolean;
+};
+
+const describeQuality = ({ blurry, dark }: Quality) => {
+  if (blurry && dark) return 'Blurry and dark';
+  if (blurry) return 'Blurry';
+  return dark ? 'Dark' : 'Good';
 };
 
 export const buildMetadata = (input: MetadataInput): ImageMetadata => {
@@ -174,7 +188,7 @@ export const buildMetadata = (input: MetadataInput): ImageMetadata => {
   const location = input.includeLocation ? info.location : null;
   const locationSource = source === 'Camera' ? 'Device' : 'EXIF';
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     source,
     fileName: input.fileName,
     fileType: input.fileType,
@@ -194,6 +208,8 @@ export const buildMetadata = (input: MetadataInput): ImageMetadata => {
     },
     device: { make: info.make, model: info.model },
     camera: { orientation: info.orientation, iso: info.iso, exposureTime: info.exposureTime },
+    code: { value: input.code?.value ?? null, format: input.code?.format ?? null },
+    quality: input.quality && describeQuality(input.quality),
     attachmentId: input.attachmentId,
   };
 };
