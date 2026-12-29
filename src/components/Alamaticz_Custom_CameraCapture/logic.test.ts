@@ -240,6 +240,30 @@ describe('compression', () => {
     expect(result.type).toBe('image/jpeg');
   });
 
+  it('lands close to the limit instead of far below it', async () => {
+    mockEncoder(1);
+    const file = new Blob([new Uint8Array(200_000)]);
+    const options = { limitBytes: 100_000, compress: true };
+    const result = await prepareImage(file, 'image/jpeg', makeCanvas(400, 300), NO_EDITS, options);
+    expect(result.blob.size).toBeLessThanOrEqual(100_000);
+    expect(result.blob.size).toBeGreaterThan(97_000);
+    expect(result.width).toBe(400);
+  });
+
+  it('keeps more pixels when the limit is high, but not on a phone', async () => {
+    mockEncoder(0.1);
+    const file = new Blob([new Uint8Array(20_000_000)]);
+    const options = { limitBytes: 10_000_000, compress: true };
+    const image = { width: 8000, height: 5000 } as unknown as HTMLCanvasElement;
+    jest.spyOn(CanvasRenderingContext2D.prototype, 'drawImage').mockImplementation(() => undefined);
+    jest
+      .spyOn(CanvasRenderingContext2D.prototype, 'getImageData')
+      .mockReturnValue({ data: Uint8ClampedArray.from([0, 0, 0, 255]) } as unknown as ImageData);
+    expect((await prepareImage(file, 'image/jpeg', image, NO_EDITS, options)).width).toBe(8000);
+    jest.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    expect((await prepareImage(file, 'image/jpeg', image, NO_EDITS, options)).width).toBeLessThan(5100);
+  });
+
   it('lowers quality before dimensions', async () => {
     mockEncoder(1);
     const result = await compressCanvas(makeCanvas(2000, 1000), 1_300_000);

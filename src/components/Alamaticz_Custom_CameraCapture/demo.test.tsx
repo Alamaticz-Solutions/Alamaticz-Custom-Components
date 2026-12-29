@@ -162,6 +162,55 @@ describe('upload', () => {
     expect(await button('Use this image')).toBeDisabled();
   });
 
+  describe('over the limit', () => {
+    const LIMIT = 1024;
+    const LARGE = new Uint8Array(2048);
+    LARGE.set(JPEG);
+
+    /** The first try is too large, so a lower quality is needed */
+    const mockEncoder = () =>
+      jest.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback, type, level = 1) => {
+        callback(new Blob([new Uint8Array(Math.round(LIMIT * 1.5 * level))], { type }));
+      });
+
+    it('asks first, then compresses to the limit', async () => {
+      mockEncoder();
+      const { pega, container } = renderField({ maxFileSizeKB: 1 });
+      chooseFile(container, makeFile(LARGE, 'a.jpg'));
+      expect(await screen.findByText('This image is 2 KB. The limit is 1 KB.')).toBeVisible();
+      expect(await button('Use this image')).toBeDisabled();
+      await click('Compress to 1 KB');
+      await waitFor(async () => expect(await button('Use this image')).toBeEnabled());
+      expect(screen.queryByText(/The limit is/)).toBeNull();
+      await click('Use this image');
+      await waitFor(() => expect(pega.values[VALUE_PROPERTY]).toBeTruthy());
+      expect(pega.uploads['temp-1'].size).toBeLessThanOrEqual(LIMIT);
+    });
+
+    it('does not ask when asking is off', async () => {
+      mockEncoder();
+      const { container } = renderField({ maxFileSizeKB: 1, askBeforeCompress: 'false' });
+      chooseFile(container, makeFile(LARGE, 'a.jpg'));
+      await waitFor(async () => expect(await button('Use this image')).toBeEnabled());
+      expect(screen.queryByRole('button', { name: /^Compress/ })).toBeNull();
+    });
+
+    it('keeps the answer for later edits, and asks again for the next image', async () => {
+      mockEncoder();
+      const { container } = renderField({ maxFileSizeKB: 1 });
+      chooseFile(container, makeFile(LARGE, 'a.jpg'));
+      await click('Compress to 1 KB');
+      await waitFor(async () => expect(await button('Use this image')).toBeEnabled());
+      await click('Rotate');
+      await click('Rotate right');
+      await click('Apply');
+      await waitFor(async () => expect(await button('Use this image')).toBeEnabled());
+      await click('Choose another');
+      chooseFile(container, makeFile(LARGE, 'b.jpg'));
+      expect(await button('Compress to 1 KB')).toBeVisible();
+    });
+  });
+
   it('ignores a slow result after the field is gone', async () => {
     const { container, unmount, pega } = renderField();
     chooseFile(container, makeFile(JPEG, 'a.jpg'));

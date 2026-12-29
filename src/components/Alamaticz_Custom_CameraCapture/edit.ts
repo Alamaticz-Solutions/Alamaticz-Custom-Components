@@ -277,18 +277,19 @@ const drawShape = (context: CanvasRenderingContext2D, mark: Mark) => {
 };
 
 /** Draws the original with its edits. The original is never changed, so edits don't lose quality. */
-export const renderImage = (source: Drawable, edits: Edits, maxSide = Infinity): HTMLCanvasElement => {
+export const renderImage = (
+  source: Drawable,
+  edits: Edits,
+  maxSide = Infinity,
+  maxPixels = MAX_PIXELS,
+): HTMLCanvasElement => {
   const crop = edits.crop ?? FULL_RECT;
   const sideways = edits.rotate % 180 !== 0;
   const turnedWidth = sideways ? source.height : source.width;
   const turnedHeight = sideways ? source.width : source.height;
   const cropWidth = Math.max(1, crop.width * turnedWidth);
   const cropHeight = Math.max(1, crop.height * turnedHeight);
-  const scale = Math.min(
-    1,
-    maxSide / Math.max(cropWidth, cropHeight),
-    Math.sqrt(MAX_PIXELS / (cropWidth * cropHeight)),
-  );
+  const scale = Math.min(1, maxSide / Math.max(cropWidth, cropHeight), Math.sqrt(maxPixels / (cropWidth * cropHeight)));
 
   const { canvas, context } = createCanvas(cropWidth * scale, cropHeight * scale);
   context.save();
